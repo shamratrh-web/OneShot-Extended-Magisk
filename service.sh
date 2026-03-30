@@ -1,20 +1,24 @@
 #!/system/bin/sh
 # OneShot-Extended Magisk Module - Service Script
-# This runs after boot completion
+# Auto-starts the WebUI server on boot
 
 MODDIR=${0%/*}
+ONESHOT_DIR="/data/adb/oneshot-extended"
 
 # Wait for boot to complete
 until [ "$(getprop sys.boot_completed)" -eq 1 ]; do
   sleep 5
 done
 
-# Ensure permissions are set correctly
-if [ -d "/data/adb/oneshot-extended" ]; then
-  chmod 755 "/data/adb/oneshot-extended"
-  chmod +x "/data/adb/oneshot-extended/ose.py" 2>/dev/null
-  chmod +x "/data/adb/oneshot-extended/run-root.sh" 2>/dev/null
-  chmod +x "/data/adb/oneshot-extended/run-ose" 2>/dev/null
+# Ensure permissions
+chmod 755 "$ONESHOT_DIR" 2>/dev/null
+chmod +x "$ONESHOT_DIR"/*.py 2>/dev/null
+chmod +x "$ONESHOT_DIR"/*.sh 2>/dev/null
+
+# Start the WebUI server
+if [ -f "$ONESHOT_DIR/start-webui.sh" ]; then
+  sh "$ONESHOT_DIR/start-webui.sh" &
 fi
 
-log -t "OneShot-Extended" "Service started successfully"
+log -t "OneShot-Extended" "Service started - WebUI server launching..."
+exit 0

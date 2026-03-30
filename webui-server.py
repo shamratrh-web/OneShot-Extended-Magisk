@@ -211,26 +211,39 @@ class OneShotHandler(http.server.BaseHTTPRequestHandler):
         return {'success': False, 'message': 'No attack running'}
 
     def start_server_endpoint(self):
-        """This endpoint is called when user clicks Start in WebUI - but server is already running"""
-        return {'success': True, 'message': 'Server is already running!'}
+        """Start a NEW server process using root - this one will keep running"""
+        try:
+            # Start a completely new server process in background using su
+            subprocess.Popen(
+                ['su', '-c', 'nohup python3 /data/adb/oneshot-extended/webui-server.py > /data/local/tmp/server.log 2>&1 &'],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True
+            )
+            return {'success': True, 'message': 'Server starting in background...'}
+        except Exception as e:
+            return {'success': False, 'message': str(e)}
 
     def stop_server_endpoint(self):
-        """Stop the server when user clicks Stop in WebUI"""
-        global httpd_instance
+        """Kill ALL webui-server.py processes using pkill"""
         try:
-            # Schedule server shutdown
-            threading.Thread(target=self.graceful_shutdown).start()
+            # Use pkill via su to kill all server processes
+            subprocess.run(
+                ['su', '-c', 'pkill -9 -f webui-server.py'],
+                capture_output=True,
+                timeout=5
+            )
+            # Schedule this server to exit after sending response
+            threading.Thread(target=self.shutdown_self).start()
             return {'success': True, 'message': 'Server stopping...'}
         except Exception as e:
             return {'success': False, 'message': str(e)}
 
-    def graceful_shutdown(self):
-        """Gracefully shutdown the server"""
+    def shutdown_self(self):
+        """Shutdown this server process"""
         import time
-        time.sleep(1)  # Let response send first
-        if 'attack' in running_processes:
-            os.killpg(os.getpgid(running_processes['attack'].pid), signal.SIGTERM)
-        os._exit(0)  # Force exit
+        time.sleep(1)  # Let response send
+        os._exit(0)
 
     def log_message(self, format, *args):
         pass
