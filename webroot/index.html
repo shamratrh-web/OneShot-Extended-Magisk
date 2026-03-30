@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OneShot-Extended WPS</title>
+  <title>OneShot-Extended WPS - Offline KSU WebUI</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -17,19 +17,13 @@
     .header { text-align: center; margin-bottom: 20px; }
     .header h1 { font-size: 24px; color: #00d9ff; margin-bottom: 5px; }
     .header p { color: #888; font-size: 14px; }
-    .server-banner {
+    .status-banner {
       background: linear-gradient(135deg, #2d2d44 0%, #1a1a2e 100%);
       border-radius: 15px;
-      padding: 20px;
+      padding: 15px;
       margin-bottom: 20px;
-      border: 1px solid rgba(255,255,255,0.1);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      text-align: center;
     }
-    .server-info h3 { font-size: 16px; margin-bottom: 5px; }
-    .server-info p { font-size: 12px; color: #888; }
-    .server-controls { display: flex; gap: 10px; }
     .btn {
       padding: 12px 20px;
       border: none;
@@ -38,13 +32,12 @@
       font-weight: 600;
       cursor: pointer;
       transition: all 0.3s ease;
+      margin: 5px;
     }
-    .btn-small { padding: 8px 15px; font-size: 13px; }
     .btn-primary { background: linear-gradient(135deg, #00d9ff 0%, #0099cc 100%); color: #000; }
     .btn-danger { background: linear-gradient(135deg, #ff4757 0%, #cc0000 100%); color: #fff; }
     .btn-success { background: linear-gradient(135deg, #2ed573 0%, #00a86b 100%); color: #fff; }
-    .btn-warning { background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%); color: #000; }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .card {
       background: rgba(255,255,255,0.05);
       border-radius: 15px;
@@ -57,20 +50,19 @@
     .status.info { background: rgba(0,217,255,0.1); border-left: 3px solid #00d9ff; }
     .status.success { background: rgba(46,213,115,0.1); border-left: 3px solid #2ed573; }
     .status.error { background: rgba(255,71,87,0.1); border-left: 3px solid #ff4757; }
-    .status.warning { background: rgba(255,193,7,0.1); border-left: 3px solid #ffc107; }
     .log-output {
       background: #0a0a15;
       border-radius: 10px;
       padding: 15px;
       font-family: 'Courier New', monospace;
       font-size: 12px;
-      max-height: 200px;
+      max-height: 250px;
       overflow-y: auto;
       white-space: pre-wrap;
     }
     .input-group { margin: 15px 0; }
     .input-group label { display: block; margin-bottom: 8px; color: #888; font-size: 14px; }
-    .input-group input, .input-group select {
+    .input-group select, .input-group input {
       width: 100%;
       padding: 12px;
       border: 1px solid rgba(255,255,255,0.2);
@@ -78,10 +70,6 @@
       background: rgba(255,255,255,0.05);
       color: #fff;
       font-size: 14px;
-    }
-    .input-group input:focus, .input-group select:focus {
-      outline: none;
-      border-color: #00d9ff;
     }
     .network-list {
       max-height: 300px;
@@ -97,43 +85,13 @@
       background: rgba(255,255,255,0.08);
       border-radius: 8px;
       cursor: pointer;
-      transition: all 0.2s;
       border: 1px solid transparent;
     }
-    .network-item:hover {
-      background: rgba(0,217,255,0.2);
-      border-color: #00d9ff;
-      transform: translateX(5px);
-    }
-    .network-item.selected {
-      background: rgba(0,217,255,0.3);
-      border: 1px solid #00d9ff;
-    }
-    .network-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 5px;
-    }
-    .network-ssid {
-      font-weight: bold;
-      color: #00d9ff;
-      font-size: 15px;
-    }
-    .network-bssid {
-      font-size: 12px;
-      color: #888;
-      font-family: monospace;
-    }
-    .network-info {
-      display: flex;
-      gap: 15px;
-      font-size: 12px;
-      margin-top: 5px;
-    }
-    .network-channel { color: #ffc107; }
-    .network-signal { color: #2ed573; }
-    .network-lock { color: #ff4757; }
+    .network-item:hover { background: rgba(0,217,255,0.2); border-color: #00d9ff; }
+    .network-item.selected { background: rgba(0,217,255,0.3); border: 1px solid #00d9ff; }
+    .network-ssid { font-weight: bold; color: #00d9ff; font-size: 15px; }
+    .network-bssid { font-size: 12px; color: #888; font-family: monospace; margin-top: 5px; }
+    .network-info { display: flex; gap: 15px; font-size: 12px; margin-top: 5px; }
     .hidden { display: none; }
     .spinner {
       display: inline-block;
@@ -142,51 +100,27 @@
       border-top-color: #00d9ff;
       border-radius: 50%;
       animation: spin 1s linear infinite;
-      margin-right: 10px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .indicator {
-      width: 12px; height: 12px;
-      border-radius: 50%;
-      display: inline-block;
-      margin-right: 8px;
-    }
-    .indicator.online { background: #2ed573; box-shadow: 0 0 10px #2ed573; }
-    .indicator.offline { background: #ff4757; box-shadow: 0 0 10px #ff4757; }
-    .pin-badge {
-      background: #2ed573;
-      color: #000;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 10px;
-      margin-left: 5px;
-    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
       <h1>📡 OneShot-Extended</h1>
-      <p>Offline WPS Penetration Tool</p>
+      <p>Offline WPS Tool - No Server Required</p>
     </div>
     
-    <div class="server-banner">
-      <div class="server-info">
-        <h3><span class="indicator" id="serverIndicator"></span>Server Status</h3>
-        <p id="serverStatusText">Checking...</p>
-      </div>
-      <div class="server-controls">
-        <button class="btn btn-success btn-small" id="startServerBtn" onclick="startServer()">▶️ Start</button>
-        <button class="btn btn-danger btn-small" id="stopServerBtn" onclick="stopServer()" disabled>⏹️ Stop</button>
-        <button class="btn btn-warning btn-small" id="restartServerBtn" onclick="restartServer()" disabled>🔄 Restart</button>
-      </div>
+    <div class="status-banner">
+      <h3 id="rootStatus">🔍 Checking root access...</h3>
+      <p style="color: #888; font-size: 12px; margin-top: 5px;">Works completely offline - no internet needed</p>
     </div>
     
     <div class="card">
-      <h2>📡 Available Networks (Tap to Select)</h2>
-      <button class="btn btn-primary" id="scanBtn" disabled>🔍 Scan for Networks</button>
+      <h2>📡 Scan Networks</h2>
+      <button class="btn btn-primary" id="scanBtn" onclick="scanNetworks()">🔍 Scan for WPS Networks</button>
       <div id="networkList" class="network-list hidden"></div>
-      <div id="scanStatus" class="status info" style="margin-top: 10px;">Start server, then scan for WPS networks</div>
+      <div id="scanStatus" class="status info" style="margin-top: 10px;">Click scan to find nearby WPS networks</div>
     </div>
     
     <div class="card">
@@ -195,67 +129,62 @@
         <label for="attackType">Attack Type</label>
         <select id="attackType">
           <option value="pixie">Pixie Dust Attack (-K)</option>
-          <option value="bruteforce">Bruteforce PIN (auto from CSV)</option>
+          <option value="bruteforce">Bruteforce PIN</option>
           <option value="pbc">Push Button Connect (PBC)</option>
         </select>
       </div>
       <div class="input-group">
         <label for="interface">WiFi Interface</label>
         <select id="interface">
-          <option value="wlan0">wlan0 (Default)</option>
+          <option value="wlan0">wlan0</option>
           <option value="wlan1">wlan1</option>
         </select>
       </div>
       <div class="input-group">
         <label>🎯 Selected Target</label>
         <div style="background: rgba(0,217,255,0.1); padding: 12px; border-radius: 8px; border-left: 3px solid #00d9ff;">
-          <div style="font-size: 16px; font-weight: bold; color: #00d9ff; margin-bottom: 5px;" id="selectedSSID">No network selected</div>
-          <div style="font-size: 13px; color: #888; font-family: monospace;" id="selectedBSSID">Scan and tap a network above</div>
-          <div style="font-size: 12px; color: #2ed573; margin-top: 5px;" id="pinInfo"></div>
+          <div style="font-size: 16px; font-weight: bold; color: #00d9ff;" id="selectedSSID">No network selected</div>
+          <div style="font-size: 13px; color: #888; font-family: monospace;" id="selectedBSSID">Scan and tap a network</div>
         </div>
       </div>
       <div class="input-group">
         <label for="customPin">Custom PIN (Optional)</label>
-        <input type="text" id="customPin" placeholder="Leave empty for auto/random">
+        <input type="text" id="customPin" placeholder="Leave empty for auto from CSV">
       </div>
-      <button class="btn btn-primary" id="startBtn" disabled>🚀 Start Attack</button>
-      <button class="btn btn-danger" id="stopBtn" disabled>⏹️ Stop Attack</button>
+      <button class="btn btn-primary" id="startBtn" onclick="startAttack()" disabled>🚀 Start Attack</button>
+      <button class="btn btn-danger" id="stopBtn" onclick="stopAttack()" disabled>⏹️ Stop Attack</button>
     </div>
     
     <div class="card">
       <h2>📊 Status</h2>
-      <div id="statusOutput" class="status info">ℹ️ Start server to begin</div>
+      <div id="statusOutput" class="status info">ℹ️ Ready - scan for networks to begin</div>
     </div>
     
     <div class="card">
       <h2>📝 Output</h2>
-      <button class="btn btn-success" id="clearBtn" style="margin-bottom: 10px; padding: 10px;">🗑️ Clear</button>
-      <div id="logOutput" class="log-output">Waiting...</div>
+      <button class="btn btn-success" onclick="clearLog()" style="margin-bottom: 10px;">🗑️ Clear Log</button>
+      <div id="logOutput" class="log-output">Ready...</div>
     </div>
   </div>
   
-  <script>
-    let serverRunning = false;
+  <script type="module">
+    // Import KSU exec API - runs commands directly with root, NO SERVER NEEDED!
+    import { exec } from 'kernelsu';
+    
     let selectedBSSID = '';
     let selectedSSID = '';
-    let availableNetworks = [];
+    let attackRunning = false;
     
-    const startServerBtn = document.getElementById('startServerBtn');
-    const stopServerBtn = document.getElementById('stopServerBtn');
-    const restartServerBtn = document.getElementById('restartServerBtn');
     const scanBtn = document.getElementById('scanBtn');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
-    const clearBtn = document.getElementById('clearBtn');
     const networkList = document.getElementById('networkList');
     const scanStatus = document.getElementById('scanStatus');
-    const serverIndicator = document.getElementById('serverIndicator');
-    const serverStatusText = document.getElementById('serverStatusText');
-    const selectedSSIDEl = document.getElementById('selectedSSID');
-    const selectedBSSIDEl = document.getElementById('selectedBSSID');
-    const pinInfoEl = document.getElementById('pinInfo');
     const statusOutput = document.getElementById('statusOutput');
     const logOutput = document.getElementById('logOutput');
+    const selectedSSIDEl = document.getElementById('selectedSSID');
+    const selectedBSSIDEl = document.getElementById('selectedBSSID');
+    const rootStatus = document.getElementById('rootStatus');
     
     function updateStatus(message, type = 'info') {
       statusOutput.textContent = message;
@@ -267,117 +196,116 @@
       logOutput.scrollTop = logOutput.scrollHeight;
     }
     
-    function clearLog() { logOutput.textContent = 'Ready...\n'; }
-    
-    async function apiRequest(endpoint, method = 'GET', data = null) {
-      try {
-        const options = { method, headers: { 'Content-Type': 'application/json' } };
-        if (data) options.body = JSON.stringify(data);
-        const response = await fetch(endpoint, options);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return await response.json();
-      } catch (e) {
-        return { success: false, message: 'Connection failed: ' + e.message };
-      }
+    function clearLog() {
+      logOutput.textContent = 'Ready...\n';
     }
     
-    async function checkServer() {
+    // Check root access on load
+    async function checkRoot() {
       try {
-        const result = await apiRequest('/api/status');
-        if (result.success && result.installed) {
-          serverRunning = true;
-          serverIndicator.className = 'indicator online';
-          serverStatusText.textContent = 'Server running - Ready!';
-          startServerBtn.disabled = true;
-          stopServerBtn.disabled = false;
-          restartServerBtn.disabled = false;
-          scanBtn.disabled = false;
-          startBtn.disabled = false;
-          return true;
+        const result = await exec('whoami');
+        if (result.stdout.trim() === 'root') {
+          rootStatus.textContent = '✅ Root access confirmed - Ready!';
+          rootStatus.style.color = '#2ed573';
+          appendLog('✓ Root access confirmed');
+        } else {
+          rootStatus.textContent = '⚠️ Not running as root';
+          rootStatus.style.color = '#ffc107';
+          appendLog('⚠️ Warning: Not running as root');
         }
-      } catch (e) {}
-      
-      serverRunning = false;
-      serverIndicator.className = 'indicator offline';
-      serverStatusText.textContent = 'Server stopped - Click Start';
-      startServerBtn.disabled = false;
-      stopServerBtn.disabled = true;
-      restartServerBtn.disabled = true;
-      scanBtn.disabled = true;
-      startBtn.disabled = true;
-      return false;
-    }
-    
-    async function startServer() {
-      appendLog('=== Starting Server ===');
-      updateStatus('Starting server with root...', 'info');
-      const result = await apiRequest('/api/start-server', 'POST');
-      if (result.success) {
-        appendLog('✓ Server start command sent!');
-        appendLog('Waiting for server to initialize...');
-        let attempts = 0;
-        const checkInterval = setInterval(async () => {
-          attempts++;
-          const isUp = await checkServer();
-          if (isUp) {
-            clearInterval(checkInterval);
-            appendLog('✓ Server is now running!');
-            updateStatus('Server started successfully!', 'success');
-          } else if (attempts > 10) {
-            clearInterval(checkInterval);
-            appendLog('⚠ Server may have failed to start');
-            updateStatus('Check if server started', 'warning');
-          }
-        }, 1000);
-      } else {
-        appendLog('✗ Failed: ' + (result.message || 'Unknown error'));
-        updateStatus('Failed to start server', 'error');
+      } catch (e) {
+        rootStatus.textContent = '❌ Root access failed: ' + e.message;
+        rootStatus.style.color = '#ff4757';
+        appendLog('❌ Error: ' + e.message);
       }
     }
     
-    async function stopServer() {
-      appendLog('=== Stopping Server ===');
-      updateStatus('Stopping server...', 'warning');
-      const result = await apiRequest('/api/stop-server', 'POST');
-      if (result.success) {
-        appendLog('✓ Server stop command sent!');
-        setTimeout(() => {
-          checkServer();
-          appendLog('✓ Server stopped');
-          updateStatus('Server stopped', 'warning');
-        }, 2500);
-      } else {
-        appendLog('✗ Failed: ' + (result.message || 'Unknown error'));
-        updateStatus('Failed to stop server', 'error');
-      }
-    }
-    
-    async function restartServer() {
-      appendLog('=== Restarting Server ===');
-      await stopServer();
-      setTimeout(async () => { await startServer(); }, 3000);
-    }
-    
+    // Scan for networks using KSU exec
     async function scanNetworks() {
-      updateStatus('Scanning for networks (up to 10 seconds)...', 'info');
-      appendLog('=== Starting Network Scan ===');
       scanBtn.disabled = true;
+      updateStatus('Scanning for networks...', 'info');
+      appendLog('=== Starting Network Scan ===');
       networkList.classList.add('hidden');
-      networkList.innerHTML = '<div class="loading"><div class="spinner"></div>Scanning for nearby networks...</div>';
+      networkList.innerHTML = '<div style="text-align:center;padding:20px;"><div class="spinner"></div><p style="margin-top:10px;">Scanning...</p></div>';
       
-      const result = await apiRequest('/api/networks', 'GET');
-      
-      if (result.success && result.networks) {
-        availableNetworks = result.networks;
-        displayNetworks(result.networks);
-        scanStatus.textContent = `Found ${result.networks.length} WPS networks nearby`;
+      try {
+        // Trigger scan
+        await exec('cmd wifi start-scan');
+        appendLog('Scan triggered, waiting for results...');
+        
+        // Wait for scan results
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        
+        // Get scan results
+        const result = await exec('cmd wifi list-scan-results');
+        const lines = result.stdout.trim().split('\n');
+        
+        const networks = [];
+        const seenBssids = new Set();
+        
+        // Parse results (skip header)
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          
+          const parts = line.split(/\s+/);
+          if (parts.length < 6) continue;
+          
+          const bssid = parts[0].toUpperCase();
+          const freq = parts[1];
+          const rssi = parts[2];
+          const age = parseFloat(parts[3]) || 999;
+          
+          // Skip old networks
+          if (age > 10) continue;
+          
+          // Find SSID and flags
+          let ssid = 'Hidden';
+          let flags = '';
+          for (let j = 4; j < parts.length; j++) {
+            if (parts[j].startsWith('[')) {
+              flags = parts.slice(j).join(' ');
+              break;
+            } else {
+              ssid = ssid === 'Hidden' ? parts[j] : ssid + ' ' + parts[j];
+            }
+          }
+          
+          // Only WPS networks
+          if (!flags.includes('WPS')) continue;
+          if (seenBssids.has(bssid) || bssid === '00:00:00:00:00:00') continue;
+          
+          seenBssids.add(bssid);
+          
+          // Convert frequency to channel
+          let channel = '?';
+          const f = parseInt(freq);
+          if (f >= 2412 && f <= 2484) channel = String((f - 2412) / 5 + 1);
+          else if (f >= 5000 && f <= 5900) channel = String((f - 5000) / 5);
+          
+          networks.push({
+            bssid,
+            essid: ssid || 'Hidden',
+            channel,
+            rssi,
+            wps_locked: flags.includes('WPS') ? 'Yes' : 'No'
+          });
+        }
+        
+        // Sort by signal strength
+        networks.sort((a, b) => parseInt(b.rssi) - parseInt(a.rssi));
+        
+        displayNetworks(networks.slice(0, 30));
+        scanStatus.textContent = `Found ${networks.length} WPS networks`;
         scanStatus.className = 'status success';
-        appendLog(`Found ${result.networks.length} networks`);
-      } else {
-        scanStatus.textContent = result.message || 'Scan failed';
+        appendLog(`Found ${networks.length} networks`);
+        
+      } catch (e) {
+        scanStatus.textContent = 'Scan failed: ' + e.message;
         scanStatus.className = 'status error';
-        appendLog('Scan error: ' + (result.message || 'Unknown error'));
+        appendLog('❌ Scan error: ' + e.message);
       }
+      
       scanBtn.disabled = false;
     }
     
@@ -386,40 +314,42 @@
       networkList.classList.remove('hidden');
       
       if (networks.length === 0) {
-        networkList.innerHTML = '<div style="padding:10px;color:#888;text-align:center;">No WPS networks found nearby</div>';
+        networkList.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">No WPS networks found</div>';
         return;
       }
       
-      networks.forEach((net, index) => {
+      networks.forEach(net => {
         const div = document.createElement('div');
         div.className = 'network-item';
-        const lockedIcon = net.wps_locked === 'Yes' ? '🔒' : '🔓';
+        const lockIcon = net.wps_locked === 'Yes' ? '🔒' : '🔓';
         
         div.innerHTML = `
-          <div class="network-header">
-            <span class="network-ssid">${escapeHtml(net.essid || 'Hidden')}</span>
-            <span>${lockedIcon}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="network-ssid">${escapeHtml(net.essid)}</span>
+            <span>${lockIcon}</span>
           </div>
           <div class="network-bssid">${net.bssid}</div>
           <div class="network-info">
-            <span class="network-channel">Ch: ${net.channel}</span>
-            <span class="network-signal">${net.rssi} dBm</span>
+            <span>Ch: ${net.channel}</span>
+            <span>${net.rssi} dBm</span>
           </div>
         `;
-        div.addEventListener('click', () => selectNetwork(net, div, index));
+        
+        div.addEventListener('click', () => selectNetwork(net, div));
         networkList.appendChild(div);
       });
     }
     
-    function selectNetwork(net, element, index) {
+    function selectNetwork(net, element) {
       document.querySelectorAll('.network-item').forEach(el => el.classList.remove('selected'));
       element.classList.add('selected');
       
       selectedBSSID = net.bssid;
-      selectedSSID = net.essid || 'Hidden';
+      selectedSSID = net.essid;
       
       selectedSSIDEl.textContent = selectedSSID;
       selectedBSSIDEl.textContent = selectedBSSID;
+      startBtn.disabled = false;
       
       appendLog(`Selected: ${selectedSSID} (${selectedBSSID})`);
       updateStatus('Target selected - ready to attack', 'success');
@@ -431,71 +361,120 @@
       return div.innerHTML;
     }
     
+    // Get PIN from CSV
+    async function getPinFromCsv(bssid) {
+      try {
+        const bssidClean = bssid.toLowerCase().replace(/:/g, '').replace(/-/g, '');
+        const result = await exec(`cat /data/adb/oneshot-extended/pins.csv`);
+        const lines = result.stdout.split('\n');
+        
+        for (const line of lines) {
+          if (!line.trim() || line.startsWith('#')) continue;
+          
+          const parts = line.includes(',') ? line.split(',') : line.split(':');
+          if (parts.length < 2) continue;
+          
+          const csvBssid = parts[0].toLowerCase().replace(/:/g, '').replace(/-/g, '');
+          if (csvBssid === bssidClean) {
+            return parts[1].trim();
+          }
+        }
+      } catch (e) {
+        console.log('PIN lookup failed:', e);
+      }
+      return null;
+    }
+    
     async function startAttack() {
       const attackType = document.getElementById('attackType').value;
       const interface = document.getElementById('interface').value;
       const customPin = document.getElementById('customPin').value;
-      const targetBssid = selectedBSSID;
       
-      if (!targetBssid) {
-        updateStatus('Please select a network from the list above!', 'error');
-        appendLog('ERROR: No target selected - scan and tap a network first');
+      if (!selectedBSSID) {
+        updateStatus('Please select a network first!', 'error');
         return;
       }
       
       updateStatus('Starting attack...', 'info');
       appendLog('=== Starting Attack ===');
-      appendLog(`Target: ${selectedSSID} (${targetBssid})`);
-      appendLog(`Attack Type: ${attackType}`);
+      appendLog(`Target: ${selectedSSID} (${selectedBSSID})`);
+      appendLog(`Type: ${attackType}`);
       appendLog(`Interface: ${interface}`);
-      if (customPin) appendLog(`Using custom PIN`);
+      
+      let cmd = `/data/adb/oneshot-extended/run-root.sh -i ${interface} -b ${selectedBSSID}`;
+      
+      if (attackType === 'pixie') {
+        cmd += ' -K';
+      } else if (attackType === 'bruteforce') {
+        cmd += ' --bruteforce';
+        // Auto-select PIN from CSV
+        if (!customPin) {
+          const csvPin = await getPinFromCsv(selectedBSSID);
+          if (csvPin) {
+            cmd += ` -p ${csvPin}`;
+            appendLog(`Auto-selected PIN from CSV: ${csvPin}`);
+          }
+        } else {
+          cmd += ` -p ${customPin}`;
+        }
+      } else if (attackType === 'pbc') {
+        cmd += ' --pbc';
+      }
+      
+      appendLog(`Command: ${cmd}`);
       appendLog('');
       
       startBtn.disabled = true;
       stopBtn.disabled = false;
+      attackRunning = true;
       
-      const result = await apiRequest('/api/attack', 'POST', {
-        type: attackType,
-        interface: interface,
-        bssid: targetBssid,
-        pin: customPin || ''
-      });
-      
-      appendLog('--- Output ---');
-      if (result.output) appendLog(result.output);
-      if (result.error) { appendLog('--- Errors ---'); appendLog(result.error); }
-      
-      if (result.success) updateStatus('Attack completed!', 'success');
-      else updateStatus(result.message || 'Attack failed', 'error');
+      try {
+        const result = await exec(cmd);
+        appendLog('--- Output ---');
+        appendLog(result.stdout || 'No output');
+        if (result.stderr) {
+          appendLog('--- Errors ---');
+          appendLog(result.stderr);
+        }
+        
+        if (result.errno === 0) {
+          updateStatus('Attack completed!', 'success');
+        } else {
+          updateStatus(`Attack failed (errno: ${result.errno})`, 'error');
+        }
+      } catch (e) {
+        appendLog('Exception: ' + e.message);
+        updateStatus('Error: ' + e.message, 'error');
+      }
       
       startBtn.disabled = false;
       stopBtn.disabled = true;
+      attackRunning = false;
     }
     
     async function stopAttack() {
-      const result = await apiRequest('/api/stop', 'POST');
-      appendLog(result.message || 'Stop requested');
-      updateStatus('Attack stopped', 'warning');
+      try {
+        await exec('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null');
+        appendLog('=== Attack Stopped ===');
+        updateStatus('Attack stopped', 'warning');
+      } catch (e) {
+        appendLog('Error stopping: ' + e.message);
+      }
       startBtn.disabled = false;
       stopBtn.disabled = true;
+      attackRunning = false;
     }
     
-    // Event listeners
-    startServerBtn.addEventListener('click', startServer);
-    stopServerBtn.addEventListener('click', stopServer);
-    restartServerBtn.addEventListener('click', restartServer);
-    scanBtn.addEventListener('click', scanNetworks);
-    startBtn.addEventListener('click', startAttack);
-    stopBtn.addEventListener('click', stopAttack);
-    clearBtn.addEventListener('click', clearLog);
-    
-    // Check server status on load
-    checkServer();
+    // Make functions global for onclick handlers
+    window.scanNetworks = scanNetworks;
+    window.startAttack = startAttack;
+    window.stopAttack = stopAttack;
+    window.clearLog = clearLog;
     
     // Initialize
+    checkRoot();
     appendLog('OneShot-Extended WebUI loaded.');
-    appendLog('Server auto-starts on boot. Click Start if stopped.');
-    appendLog('Then "Scan for Networks" to find targets.');
+    appendLog('Using KSU native exec API - works offline!');
   </script>
 </body>
 </html>

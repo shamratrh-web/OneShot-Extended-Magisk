@@ -1,6 +1,6 @@
 id=oneshot-extended
 name=OneShot-Extended WPS
-version=v11
-versionCode=11
+version=v13
+versionCode=13
 author=chickendrop89
-description=OneShot-Extended WPS tool with offline KSU WebUI. Auto-starts server. Tap WebUI button to control from KSU app - works without internet!
+description=Pure KSU WebUI - NO SERVER REQUIRED! Works 100% offline using KSU native exec API. Tap WebUI in KSU app to control - no internet needed ever!
