@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OneShot-Extended WPS - Offline KSU WebUI</title>
+  <title>OneShot-Extended WPS</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -108,12 +108,12 @@
   <div class="container">
     <div class="header">
       <h1>📡 OneShot-Extended</h1>
-      <p>Offline WPS Tool - No Server Required</p>
+      <p>WPS Penetration Tool</p>
     </div>
     
     <div class="status-banner">
-      <h3 id="rootStatus">🔍 Checking root access...</h3>
-      <p style="color: #888; font-size: 12px; margin-top: 5px;">Works completely offline - no internet needed</p>
+      <h3 id="rootStatus">🔍 Initializing...</h3>
+      <p style="color: #888; font-size: 12px; margin-top: 5px;" id="platformText">Detecting platform...</p>
     </div>
     
     <div class="card">
@@ -167,9 +167,78 @@
     </div>
   </div>
   
-  <script type="module">
-    // Import KSU exec API - runs commands directly with root, NO SERVER NEEDED!
-    import { exec } from 'kernelsu';
+  <script>
+    // Platform detection and exec function
+    let execFunc = null;
+    let platform = 'unknown';
+    
+    // Try WebUI X (wx:pty) first
+    try {
+      if (typeof global !== 'undefined' && global.require) {
+        const pty = global.require('wx:pty');
+        if (pty) {
+          execFunc = async (cmd) => {
+            return new Promise((resolve, reject) => {
+              try {
+                const result = pty.exec(cmd);
+                resolve({
+                  errno: result.exitCode || 0,
+                  stdout: result.output || '',
+                  stderr: result.errorOutput || ''
+                });
+              } catch (e) {
+                reject(e);
+              }
+            });
+          };
+          platform = 'WebUI X';
+        }
+      }
+    } catch (e) {
+      console.log('WebUI X not available:', e);
+    }
+    
+    // Try KSU WebUI exec
+    if (!execFunc) {
+      try {
+        // Dynamic import for KSU
+        const ksuModule = await import('kernelsu');
+        if (ksuModule && ksuModule.exec) {
+          execFunc = async (cmd) => {
+            try {
+              const result = await ksuModule.exec(cmd);
+              return {
+                errno: result.errno || 0,
+                stdout: result.stdout || '',
+                stderr: result.stderr || ''
+              };
+            } catch (e) {
+              return { errno: -1, stdout: '', stderr: e.message };
+            }
+          };
+          platform = 'KSU WebUI';
+        }
+      } catch (e) {
+        console.log('KSU exec not available:', e);
+      }
+    }
+    
+    // Fallback: Try global.exec (some implementations)
+    if (!execFunc && typeof exec !== 'undefined') {
+      execFunc = async (cmd) => {
+        try {
+          const result = exec(cmd);
+          return {
+            errno: result.errno || 0,
+            stdout: result.stdout || '',
+            stderr: result.stderr || ''
+          };
+        } catch (e) {
+          return { errno: -1, stdout: '', stderr: e.message };
+        }
+      };
+      platform = 'Global exec';
+    }
     
     let selectedBSSID = '';
     let selectedSSID = '';
@@ -185,6 +254,7 @@
     const selectedSSIDEl = document.getElementById('selectedSSID');
     const selectedBSSIDEl = document.getElementById('selectedBSSID');
     const rootStatus = document.getElementById('rootStatus');
+    const platformText = document.getElementById('platformText');
     
     function updateStatus(message, type = 'info') {
       statusOutput.textContent = message;
@@ -202,26 +272,42 @@
     
     // Check root access on load
     async function checkRoot() {
+      platformText.textContent = `Platform: ${platform} ${execFunc ? '✅' : '❌'}`;
+      
+      if (!execFunc) {
+        rootStatus.textContent = '❌ No exec API available';
+        rootStatus.style.color = '#ff4757';
+        appendLog('❌ Error: No shell execution API available');
+        appendLog('Make sure you are using KSU WebUI or WebUI X');
+        return;
+      }
+      
       try {
-        const result = await exec('whoami');
+        const result = await execFunc('whoami');
         if (result.stdout.trim() === 'root') {
           rootStatus.textContent = '✅ Root access confirmed - Ready!';
           rootStatus.style.color = '#2ed573';
           appendLog('✓ Root access confirmed');
+          appendLog(`Running on ${platform}`);
         } else {
-          rootStatus.textContent = '⚠️ Not running as root';
+          rootStatus.textContent = '⚠️ Not running as root: ' + result.stdout.trim();
           rootStatus.style.color = '#ffc107';
           appendLog('⚠️ Warning: Not running as root');
         }
       } catch (e) {
-        rootStatus.textContent = '❌ Root access failed: ' + e.message;
+        rootStatus.textContent = '❌ Root check failed: ' + e.message;
         rootStatus.style.color = '#ff4757';
         appendLog('❌ Error: ' + e.message);
       }
     }
     
-    // Scan for networks using KSU exec
+    // Scan for networks
     async function scanNetworks() {
+      if (!execFunc) {
+        appendLog('❌ No exec function available');
+        return;
+      }
+      
       scanBtn.disabled = true;
       updateStatus('Scanning for networks...', 'info');
       appendLog('=== Starting Network Scan ===');
@@ -230,14 +316,14 @@
       
       try {
         // Trigger scan
-        await exec('cmd wifi start-scan');
+        await execFunc('cmd wifi start-scan');
         appendLog('Scan triggered, waiting for results...');
         
         // Wait for scan results
         await new Promise(resolve => setTimeout(resolve, 5000));
         
         // Get scan results
-        const result = await exec('cmd wifi list-scan-results');
+        const result = await execFunc('cmd wifi list-scan-results');
         const lines = result.stdout.trim().split('\n');
         
         const networks = [];
@@ -363,9 +449,11 @@
     
     // Get PIN from CSV
     async function getPinFromCsv(bssid) {
+      if (!execFunc) return null;
+      
       try {
         const bssidClean = bssid.toLowerCase().replace(/:/g, '').replace(/-/g, '');
-        const result = await exec(`cat /data/adb/oneshot-extended/pins.csv`);
+        const result = await execFunc('cat /data/adb/oneshot-extended/pins.csv');
         const lines = result.stdout.split('\n');
         
         for (const line of lines) {
@@ -386,6 +474,11 @@
     }
     
     async function startAttack() {
+      if (!execFunc) {
+        appendLog('❌ No exec function available');
+        return;
+      }
+      
       const attackType = document.getElementById('attackType').value;
       const interface = document.getElementById('interface').value;
       const customPin = document.getElementById('customPin').value;
@@ -429,7 +522,7 @@
       attackRunning = true;
       
       try {
-        const result = await exec(cmd);
+        const result = await execFunc(cmd);
         appendLog('--- Output ---');
         appendLog(result.stdout || 'No output');
         if (result.stderr) {
@@ -453,8 +546,10 @@
     }
     
     async function stopAttack() {
+      if (!execFunc) return;
+      
       try {
-        await exec('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null');
+        await execFunc('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null');
         appendLog('=== Attack Stopped ===');
         updateStatus('Attack stopped', 'warning');
       } catch (e) {
@@ -474,7 +569,12 @@
     // Initialize
     checkRoot();
     appendLog('OneShot-Extended WebUI loaded.');
-    appendLog('Using KSU native exec API - works offline!');
+    appendLog(`Platform: ${platform}`);
+    if (execFunc) {
+      appendLog('✓ Exec API available - ready to use');
+    } else {
+      appendLog('❌ No exec API - install KSU WebUI or WebUI X');
+    }
   </script>
 </body>
 </html>
