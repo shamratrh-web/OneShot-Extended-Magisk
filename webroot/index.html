@@ -160,21 +160,6 @@
       border-color: #00d9ff;
     }
     
-    .spinner {
-      display: inline-block;
-      width: 20px;
-      height: 20px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin-right: 10px;
-    }
-    
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    
     .hidden {
       display: none;
     }
@@ -246,11 +231,10 @@
     </div>
   </div>
   
-  <script>
-    let attackProcess = null;
+  <script type="module">
+    import { exec } from 'kernelsu';
     
-    // Import KernelSU exec function
-    const { exec } = kernelsu;
+    let attackProcess = null;
     
     function updateStatus(message, type = 'info') {
       const statusEl = document.getElementById('statusOutput');
@@ -271,11 +255,11 @@
     async function checkStatus() {
       updateStatus('Checking module status...', 'info');
       try {
-        const result = exec('ls -la /data/adb/oneshot-extended/ 2>/dev/null || echo "Module not installed"');
+        const result = await exec('ls -la /data/adb/oneshot-extended/ 2>/dev/null || echo "Module not installed"');
         appendLog('=== Module Status ===');
         appendLog(result.stdout || 'No output');
         if (result.errno !== 0) {
-          appendLog('Error: ' + result.stderr);
+          appendLog('Error: ' + (result.stderr || 'Command failed'));
           updateStatus('Module may not be installed properly', 'error');
         } else {
           updateStatus('Module is installed and accessible', 'success');
@@ -291,7 +275,7 @@
       appendLog('=== Network Scan ===');
       
       try {
-        const result = exec('timeout 30 wash -i wlan0 -s 2>/dev/null || echo "Scan failed or wash not available"');
+        const result = await exec('timeout 30 wash -i wlan0 -s 2>/dev/null || echo "Scan failed or wash not available"');
         appendLog(result.stdout || 'No networks found');
         if (result.errno !== 0) {
           appendLog('Note: Make sure WiFi interface is in monitor mode');
@@ -331,8 +315,7 @@
       document.getElementById('stopBtn').disabled = false;
       
       try {
-        // Run the command (note: this is synchronous in KSU WebUI)
-        const result = exec(command);
+        const result = await exec(command);
         appendLog(result.stdout || 'No output');
         if (result.errno !== 0) {
           appendLog('Error: ' + (result.stderr || 'Command failed'));
@@ -351,7 +334,7 @@
     
     async function stopAttack() {
       try {
-        exec('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null; pkill -f "bully" 2>/dev/null');
+        await exec('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null; pkill -f "bully" 2>/dev/null');
         appendLog('=== Attack Stopped ===');
         updateStatus('Attack stopped by user', 'warning');
       } catch (e) {
@@ -365,6 +348,13 @@
     appendLog('OneShot-Extended WebUI loaded.');
     appendLog('Grant root permission in KernelSU manager if prompted.');
     appendLog('');
+    
+    // Make functions globally available
+    window.startAttack = startAttack;
+    window.stopAttack = stopAttack;
+    window.scanNetworks = scanNetworks;
+    window.checkStatus = checkStatus;
+    window.clearLog = clearLog;
   </script>
 </body>
 </html>
