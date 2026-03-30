@@ -1,0 +1,13 @@
+{
+  "name": "OneShot-Extended WPS",
+  "author": "chickendrop89",
+  "description": "Offline WPS penetration testing tool",
+  "version": "1.0",
+  "webroot": "webroot",
+  "useLocalWebroot": true,
+  "requireRoot": true,
+  "wxu": {
+    "permissions": ["root"],
+    "exec": true
+  }
+}
