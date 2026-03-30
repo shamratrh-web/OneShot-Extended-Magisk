@@ -10,6 +10,7 @@ import os
 import signal
 import sys
 import re
+import threading
 
 PORT = 8080
 ONESHOT_DIR = "/data/adb/oneshot-extended"
@@ -41,6 +42,10 @@ class OneShotHandler(http.server.BaseHTTPRequestHandler):
             self.send_json(self.stop_attack())
         elif self.path == '/api/scan':
             self.send_json(self.scan_networks())
+        elif self.path == '/api/start-server':
+            self.send_json(self.start_server_endpoint())
+        elif self.path == '/api/stop-server':
+            self.send_json(self.stop_server_endpoint())
         else:
             self.send_error(404)
     
@@ -204,7 +209,29 @@ class OneShotHandler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 return {'success': False, 'message': str(e)}
         return {'success': False, 'message': 'No attack running'}
-    
+
+    def start_server_endpoint(self):
+        """This endpoint is called when user clicks Start in WebUI - but server is already running"""
+        return {'success': True, 'message': 'Server is already running!'}
+
+    def stop_server_endpoint(self):
+        """Stop the server when user clicks Stop in WebUI"""
+        global httpd_instance
+        try:
+            # Schedule server shutdown
+            threading.Thread(target=self.graceful_shutdown).start()
+            return {'success': True, 'message': 'Server stopping...'}
+        except Exception as e:
+            return {'success': False, 'message': str(e)}
+
+    def graceful_shutdown(self):
+        """Gracefully shutdown the server"""
+        import time
+        time.sleep(1)  # Let response send first
+        if 'attack' in running_processes:
+            os.killpg(os.getpgid(running_processes['attack'].pid), signal.SIGTERM)
+        os._exit(0)  # Force exit
+
     def log_message(self, format, *args):
         pass
 

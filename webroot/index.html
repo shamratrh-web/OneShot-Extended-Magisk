@@ -26,7 +26,7 @@
     
     .header {
       text-align: center;
-      margin-bottom: 30px;
+      margin-bottom: 20px;
     }
     
     .header h1 {
@@ -40,59 +40,50 @@
       font-size: 14px;
     }
     
-    .server-status {
-      text-align: center;
-      padding: 10px;
-      margin-bottom: 20px;
-      border-radius: 10px;
-      font-size: 14px;
-    }
-    
-    .server-status.connected {
-      background: rgba(46, 213, 115, 0.2);
-      border: 1px solid #2ed573;
-    }
-    
-    .server-status.disconnected {
-      background: rgba(255, 71, 87, 0.2);
-      border: 1px solid #ff4757;
-    }
-    
-    .card {
-      background: rgba(255, 255, 255, 0.05);
+    .server-banner {
+      background: linear-gradient(135deg, #2d2d44 0%, #1a1a2e 100%);
       border-radius: 15px;
       padding: 20px;
-      margin-bottom: 15px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     
-    .card h2 {
+    .server-info h3 {
       font-size: 16px;
-      margin-bottom: 15px;
-      color: #00d9ff;
+      margin-bottom: 5px;
+    }
+    
+    .server-info p {
+      font-size: 12px;
+      color: #888;
+    }
+    
+    .server-controls {
+      display: flex;
+      gap: 10px;
     }
     
     .btn {
-      display: block;
-      width: 100%;
-      padding: 15px;
-      margin: 10px 0;
+      padding: 12px 20px;
       border: none;
       border-radius: 10px;
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.3s ease;
     }
     
+    .btn-small {
+      padding: 8px 15px;
+      font-size: 13px;
+    }
+    
     .btn-primary {
       background: linear-gradient(135deg, #00d9ff 0%, #0099cc 100%);
       color: #000;
-    }
-    
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 5px 20px rgba(0, 217, 255, 0.4);
     }
     
     .btn-danger {
@@ -109,6 +100,20 @@
       opacity: 0.5;
       cursor: not-allowed;
       transform: none;
+    }
+    
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .card h2 {
+      font-size: 16px;
+      margin-bottom: 15px;
+      color: #00d9ff;
     }
     
     .status {
@@ -144,7 +149,7 @@
       padding: 15px;
       font-family: 'Courier New', monospace;
       font-size: 12px;
-      max-height: 300px;
+      max-height: 200px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-all;
@@ -170,12 +175,6 @@
       background: rgba(255, 255, 255, 0.05);
       color: #fff;
       font-size: 14px;
-    }
-    
-    .input-group input:focus,
-    .input-group select:focus {
-      outline: none;
-      border-color: #00d9ff;
     }
     
     .network-list {
@@ -228,6 +227,7 @@
       display: flex;
       gap: 15px;
       font-size: 12px;
+      margin-top: 5px;
     }
     
     .network-channel {
@@ -236,10 +236,6 @@
     
     .network-signal {
       color: #2ed573;
-    }
-    
-    .network-locked {
-      color: #ff4757;
     }
     
     .hidden {
@@ -266,27 +262,53 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
+    
+    .indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 8px;
+    }
+    
+    .indicator.online {
+      background: #2ed573;
+      box-shadow: 0 0 10px #2ed573;
+    }
+    
+    .indicator.offline {
+      background: #ff4757;
+      box-shadow: 0 0 10px #ff4757;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="server-status disconnected" id="serverStatus">
-      🔴 Connecting to server...
-    </div>
-    
     <div class="header">
       <h1>📡 OneShot-Extended</h1>
       <p>WPS Penetration Testing Tool</p>
     </div>
     
+    <!-- Server Control Banner -->
+    <div class="server-banner">
+      <div class="server-info">
+        <h3><span class="indicator" id="serverIndicator"></span>Server Status</h3>
+        <p id="serverStatusText">Checking...</p>
+      </div>
+      <div class="server-controls">
+        <button class="btn btn-success btn-small" id="startServerBtn" onclick="startServer()">▶️ Start</button>
+        <button class="btn btn-danger btn-small" id="stopServerBtn" onclick="stopServer()" disabled>⏹️ Stop</button>
+      </div>
+    </div>
+    
     <div class="card">
       <h2>📡 Available Networks</h2>
-      <button class="btn btn-primary" id="scanBtn">
+      <button class="btn btn-primary" id="scanBtn" disabled>
         🔍 Scan for Networks
       </button>
       <div id="networkList" class="network-list hidden"></div>
       <div id="scanStatus" class="status info" style="margin-top: 10px;">
-        Click scan to find nearby WPS networks
+        Start the server first, then scan for networks
       </div>
     </div>
     
@@ -319,7 +341,7 @@
         <input type="text" id="ssid" placeholder="Selected from list" readonly>
       </div>
       
-      <button class="btn btn-primary" id="startBtn">
+      <button class="btn btn-primary" id="startBtn" disabled>
         🚀 Start Attack
       </button>
       
@@ -331,7 +353,7 @@
     <div class="card">
       <h2>📊 Status</h2>
       <div id="statusOutput" class="status info">
-        ℹ️ Scan for networks and select a target
+        ℹ️ Start the server to begin
       </div>
     </div>
     
@@ -340,23 +362,26 @@
       <button class="btn btn-success" id="clearBtn" style="margin-bottom: 10px; padding: 10px;">
         🗑️ Clear
       </button>
-      <div id="logOutput" class="log-output">Ready...</div>
+      <div id="logOutput" class="log-output">Waiting...</div>
     </div>
   </div>
   
   <script>
     const API_BASE = '';
+    let serverRunning = false;
     let selectedBSSID = '';
     let selectedSSID = '';
-    let attackRunning = false;
     
+    const startServerBtn = document.getElementById('startServerBtn');
+    const stopServerBtn = document.getElementById('stopServerBtn');
     const scanBtn = document.getElementById('scanBtn');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
     const clearBtn = document.getElementById('clearBtn');
     const networkList = document.getElementById('networkList');
     const scanStatus = document.getElementById('scanStatus');
-    const serverStatus = document.getElementById('serverStatus');
+    const serverIndicator = document.getElementById('serverIndicator');
+    const serverStatusText = document.getElementById('serverStatusText');
     const bssidInput = document.getElementById('bssid');
     const ssidInput = document.getElementById('ssid');
     const statusOutput = document.getElementById('statusOutput');
@@ -385,22 +410,70 @@
         if (data) options.body = JSON.stringify(data);
         
         const response = await fetch(API_BASE + endpoint, options);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return await response.json();
       } catch (e) {
-        return { success: false, message: 'Server connection failed: ' + e.message };
+        return { success: false, message: 'Connection failed: ' + e.message };
       }
     }
     
     async function checkServer() {
       const result = await apiRequest('/api/status');
       if (result.success) {
-        serverStatus.textContent = '🟢 Server connected';
-        serverStatus.className = 'server-status connected';
+        serverRunning = true;
+        serverIndicator.className = 'indicator online';
+        serverStatusText.textContent = 'Server running on port 8080';
+        startServerBtn.disabled = true;
+        stopServerBtn.disabled = false;
+        scanBtn.disabled = false;
+        startBtn.disabled = false;
+        appendLog('✓ Server is running');
         return true;
       } else {
-        serverStatus.textContent = '🔴 Server disconnected - Start with: su -c "/data/adb/oneshot-extended/webui-server.py"';
-        serverStatus.className = 'server-status disconnected';
+        serverRunning = false;
+        serverIndicator.className = 'indicator offline';
+        serverStatusText.textContent = 'Server stopped - Click Start';
+        startServerBtn.disabled = false;
+        stopServerBtn.disabled = true;
+        scanBtn.disabled = true;
+        startBtn.disabled = true;
         return false;
+      }
+    }
+    
+    async function startServer() {
+      appendLog('=== Starting Server ===');
+      updateStatus('Starting server...', 'info');
+      
+      // Call the start-server endpoint
+      const result = await apiRequest('/api/start-server', 'POST');
+      
+      if (result.success) {
+        appendLog('Server started successfully!');
+        appendLog('Waiting for server to initialize...');
+        setTimeout(() => {
+          checkServer();
+          updateStatus('Server started - ready to scan', 'success');
+        }, 2000);
+      } else {
+        appendLog('Failed to start: ' + (result.message || 'Unknown error'));
+        updateStatus('Failed to start server', 'error');
+      }
+    }
+    
+    async function stopServer() {
+      appendLog('=== Stopping Server ===');
+      updateStatus('Stopping server...', 'warning');
+      
+      const result = await apiRequest('/api/stop-server', 'POST');
+      
+      if (result.success) {
+        appendLog('Server stopped');
+        checkServer();
+        updateStatus('Server stopped', 'warning');
+      } else {
+        appendLog('Failed to stop: ' + (result.message || 'Unknown error'));
+        updateStatus('Failed to stop server', 'error');
       }
     }
     
@@ -410,8 +483,8 @@
       scanBtn.disabled = true;
       networkList.classList.add('hidden');
       networkList.innerHTML = '<div class="loading"><div class="spinner"></div>Scanning...</div>';
-      
-      const result = await apiRequest('/api/scan', 'POST');
+
+      const result = await apiRequest('/api/networks', 'GET');
       
       if (result.success && result.networks) {
         displayNetworks(result.networks);
@@ -424,7 +497,7 @@
         scanStatus.className = 'status error';
         appendLog('Scan error: ' + (result.message || 'Unknown error'));
       }
-      
+
       scanBtn.disabled = false;
     }
     
@@ -452,7 +525,6 @@
           <div class="network-info">
             <span class="network-channel">Ch: ${net.channel}</span>
             <span class="network-signal">${net.rssi} dBm</span>
-            <span>WPS: ${net.wps_version || '?'}</span>
           </div>
         `;
         
@@ -501,7 +573,6 @@
       
       startBtn.disabled = true;
       stopBtn.disabled = false;
-      attackRunning = true;
       
       const result = await apiRequest('/api/attack', 'POST', {
         type: attackType,
@@ -526,7 +597,6 @@
       
       startBtn.disabled = false;
       stopBtn.disabled = true;
-      attackRunning = false;
     }
     
     async function stopAttack() {
@@ -535,24 +605,22 @@
       updateStatus('Attack stopped', 'warning');
       startBtn.disabled = false;
       stopBtn.disabled = true;
-      attackRunning = false;
     }
     
     // Event listeners
+    startServerBtn.addEventListener('click', startServer);
+    stopServerBtn.addEventListener('click', stopServer);
     scanBtn.addEventListener('click', scanNetworks);
     startBtn.addEventListener('click', startAttack);
     stopBtn.addEventListener('click', stopAttack);
     clearBtn.addEventListener('click', clearLog);
     
-    // Check server connection on load and every 5 seconds
+    // Check server status on load
     checkServer();
-    setInterval(checkServer, 5000);
     
     // Initialize
     appendLog('OneShot-Extended WebUI loaded.');
-    appendLog('Starting server: su -c "/data/adb/oneshot-extended/webui-server.py"');
-    appendLog('Then open http://127.0.0.1:8080 in browser');
-    appendLog('');
+    appendLog('Click "Start" button to begin.');
   </script>
 </body>
 </html>
