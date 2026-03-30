@@ -79,8 +79,12 @@
       color: #fff;
       font-size: 14px;
     }
+    .input-group input:focus, .input-group select:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
     .network-list {
-      max-height: 250px;
+      max-height: 300px;
       overflow-y: auto;
       background: rgba(0,0,0,0.3);
       border-radius: 8px;
@@ -94,15 +98,42 @@
       border-radius: 8px;
       cursor: pointer;
       transition: all 0.2s;
+      border: 1px solid transparent;
     }
-    .network-item:hover { background: rgba(0,217,255,0.2); transform: translateX(5px); }
-    .network-item.selected { background: rgba(0,217,255,0.3); border: 1px solid #00d9ff; }
-    .network-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-    .network-ssid { font-weight: bold; color: #00d9ff; font-size: 15px; }
-    .network-bssid { font-size: 12px; color: #888; }
-    .network-info { display: flex; gap: 15px; font-size: 12px; margin-top: 5px; }
+    .network-item:hover {
+      background: rgba(0,217,255,0.2);
+      border-color: #00d9ff;
+      transform: translateX(5px);
+    }
+    .network-item.selected {
+      background: rgba(0,217,255,0.3);
+      border: 1px solid #00d9ff;
+    }
+    .network-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .network-ssid {
+      font-weight: bold;
+      color: #00d9ff;
+      font-size: 15px;
+    }
+    .network-bssid {
+      font-size: 12px;
+      color: #888;
+      font-family: monospace;
+    }
+    .network-info {
+      display: flex;
+      gap: 15px;
+      font-size: 12px;
+      margin-top: 5px;
+    }
     .network-channel { color: #ffc107; }
     .network-signal { color: #2ed573; }
+    .network-lock { color: #ff4757; }
     .hidden { display: none; }
     .spinner {
       display: inline-block;
@@ -122,6 +153,14 @@
     }
     .indicator.online { background: #2ed573; box-shadow: 0 0 10px #2ed573; }
     .indicator.offline { background: #ff4757; box-shadow: 0 0 10px #ff4757; }
+    .pin-badge {
+      background: #2ed573;
+      color: #000;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      margin-left: 5px;
+    }
   </style>
 </head>
 <body>
@@ -144,10 +183,10 @@
     </div>
     
     <div class="card">
-      <h2>📡 Available Networks</h2>
+      <h2>📡 Available Networks (Click to Select)</h2>
       <button class="btn btn-primary" id="scanBtn" disabled>🔍 Scan for Networks</button>
       <div id="networkList" class="network-list hidden"></div>
-      <div id="scanStatus" class="status info" style="margin-top: 10px;">Start the server first, then scan</div>
+      <div id="scanStatus" class="status info" style="margin-top: 10px;">Start server, then scan for available WPS networks</div>
     </div>
     
     <div class="card">
@@ -156,7 +195,7 @@
         <label for="attackType">Attack Type</label>
         <select id="attackType">
           <option value="pixie">Pixie Dust Attack (-K)</option>
-          <option value="bruteforce">Bruteforce PIN</option>
+          <option value="bruteforce">Bruteforce PIN (auto-selects from CSV if available)</option>
           <option value="pbc">Push Button Connect (PBC)</option>
         </select>
       </div>
@@ -168,12 +207,16 @@
         </select>
       </div>
       <div class="input-group">
-        <label for="bssid">Target BSSID</label>
-        <input type="text" id="bssid" placeholder="Select from list" readonly>
+        <label>🎯 Selected Target</label>
+        <div style="background: rgba(0,217,255,0.1); padding: 12px; border-radius: 8px; border-left: 3px solid #00d9ff;">
+          <div style="font-size: 16px; font-weight: bold; color: #00d9ff; margin-bottom: 5px;" id="selectedSSID">No network selected</div>
+          <div style="font-size: 13px; color: #888; font-family: monospace;" id="selectedBSSID">Scan and tap a network above</div>
+          <div style="font-size: 12px; color: #2ed573; margin-top: 5px;" id="pinInfo"></div>
+        </div>
       </div>
       <div class="input-group">
-        <label for="ssid">Target SSID (Name)</label>
-        <input type="text" id="ssid" placeholder="Selected from list" readonly>
+        <label for="customPin">Custom PIN (Optional - overrides CSV)</label>
+        <input type="text" id="customPin" placeholder="Leave empty for auto or random">
       </div>
       <button class="btn btn-primary" id="startBtn" disabled>🚀 Start Attack</button>
       <button class="btn btn-danger" id="stopBtn" disabled>⏹️ Stop Attack</button>
@@ -195,6 +238,7 @@
     let serverRunning = false;
     let selectedBSSID = '';
     let selectedSSID = '';
+    let availableNetworks = [];
     
     const startServerBtn = document.getElementById('startServerBtn');
     const stopServerBtn = document.getElementById('stopServerBtn');
@@ -207,8 +251,9 @@
     const scanStatus = document.getElementById('scanStatus');
     const serverIndicator = document.getElementById('serverIndicator');
     const serverStatusText = document.getElementById('serverStatusText');
-    const bssidInput = document.getElementById('bssid');
-    const ssidInput = document.getElementById('ssid');
+    const selectedSSIDEl = document.getElementById('selectedSSID');
+    const selectedBSSIDEl = document.getElementById('selectedBSSID');
+    const pinInfoEl = document.getElementById('pinInfo');
     const statusOutput = document.getElementById('statusOutput');
     const logOutput = document.getElementById('logOutput');
     
@@ -240,7 +285,6 @@
       try {
         const result = await apiRequest('/api/status');
         if (result.success && result.installed) {
-          // Server is responding
           serverRunning = true;
           serverIndicator.className = 'indicator online';
           serverStatusText.textContent = 'Server running - Ready!';
@@ -253,7 +297,6 @@
         }
       } catch (e) {}
       
-      // Server not responding
       serverRunning = false;
       serverIndicator.className = 'indicator offline';
       serverStatusText.textContent = 'Server stopped - Click Start';
@@ -267,17 +310,11 @@
     
     async function startServer() {
       appendLog('=== Starting Server ===');
-      appendLog('Executing: su -c "/data/adb/oneshot-extended/webui-server.py &"');
       updateStatus('Starting server with root...', 'info');
-      
-      // Use the API to start server via root
       const result = await apiRequest('/api/start-server', 'POST');
-      
       if (result.success) {
         appendLog('✓ Server start command sent!');
         appendLog('Waiting for server to initialize...');
-        
-        // Poll until server is ready
         let attempts = 0;
         const checkInterval = setInterval(async () => {
           attempts++;
@@ -300,16 +337,10 @@
     
     async function stopServer() {
       appendLog('=== Stopping Server ===');
-      appendLog('Executing: pkill -f webui-server.py');
       updateStatus('Stopping server...', 'warning');
-      
       const result = await apiRequest('/api/stop-server', 'POST');
-      
       if (result.success) {
         appendLog('✓ Server stop command sent!');
-        appendLog('Server will shutdown in 2 seconds...');
-        
-        // Wait then check
         setTimeout(() => {
           checkServer();
           appendLog('✓ Server stopped');
@@ -324,23 +355,22 @@
     async function restartServer() {
       appendLog('=== Restarting Server ===');
       await stopServer();
-      setTimeout(async () => {
-        await startServer();
-      }, 3000);
+      setTimeout(async () => { await startServer(); }, 3000);
     }
     
     async function scanNetworks() {
-      updateStatus('Scanning for networks (up to 30 seconds)...', 'info');
+      updateStatus('Scanning for networks (up to 10 seconds)...', 'info');
       appendLog('=== Starting Network Scan ===');
       scanBtn.disabled = true;
       networkList.classList.add('hidden');
-      networkList.innerHTML = '<div class="loading"><div class="spinner"></div>Scanning...</div>';
+      networkList.innerHTML = '<div class="loading"><div class="spinner"></div>Scanning for nearby networks...</div>';
       
       const result = await apiRequest('/api/networks', 'GET');
       
       if (result.success && result.networks) {
+        availableNetworks = result.networks;
         displayNetworks(result.networks);
-        scanStatus.textContent = `Found ${result.networks.length} network(s)`;
+        scanStatus.textContent = `Found ${result.networks.length} WPS networks nearby`;
         scanStatus.className = 'status success';
         appendLog(`Found ${result.networks.length} networks`);
       } else {
@@ -356,14 +386,15 @@
       networkList.classList.remove('hidden');
       
       if (networks.length === 0) {
-        networkList.innerHTML = '<div style="padding:10px;color:#888;text-align:center;">No WPS networks found</div>';
+        networkList.innerHTML = '<div style="padding:10px;color:#888;text-align:center;">No WPS networks found nearby</div>';
         return;
       }
       
-      networks.forEach(net => {
+      networks.forEach((net, index) => {
         const div = document.createElement('div');
         div.className = 'network-item';
-        const lockedIcon = net.wps_locked === 'Yes' || net.wps_locked === '1' ? '🔒' : '🔓';
+        const lockedIcon = net.wps_locked === 'Yes' ? '🔒' : '🔓';
+        
         div.innerHTML = `
           <div class="network-header">
             <span class="network-ssid">${escapeHtml(net.essid || 'Hidden')}</span>
@@ -375,19 +406,23 @@
             <span class="network-signal">${net.rssi} dBm</span>
           </div>
         `;
-        div.addEventListener('click', () => selectNetwork(net, div));
+        div.addEventListener('click', () => selectNetwork(net, div, index));
         networkList.appendChild(div);
       });
     }
     
-    function selectNetwork(net, element) {
+    function selectNetwork(net, element, index) {
       document.querySelectorAll('.network-item').forEach(el => el.classList.remove('selected'));
       element.classList.add('selected');
+      
       selectedBSSID = net.bssid;
       selectedSSID = net.essid || 'Hidden';
-      bssidInput.value = net.bssid;
-      ssidInput.value = selectedSSID;
-      appendLog(`Selected: ${selectedSSID} (${net.bssid})`);
+      
+      selectedSSIDEl.textContent = selectedSSID;
+      selectedBSSIDEl.textContent = selectedBSSID;
+      
+      // Check if PIN exists in CSV
+      appendLog(`Selected: ${selectedSSID} (${selectedBSSID})`);
       updateStatus('Target selected - ready to attack', 'success');
     }
     
@@ -400,11 +435,12 @@
     async function startAttack() {
       const attackType = document.getElementById('attackType').value;
       const interface = document.getElementById('interface').value;
-      const targetBssid = bssidInput.value || selectedBSSID;
+      const customPin = document.getElementById('customPin').value;
+      const targetBssid = selectedBSSID;
       
       if (!targetBssid) {
-        updateStatus('Please select a target network first!', 'error');
-        appendLog('ERROR: No target selected');
+        updateStatus('Please select a network from the list above!', 'error');
+        appendLog('ERROR: No target selected - scan and tap a network first');
         return;
       }
       
@@ -413,6 +449,7 @@
       appendLog(`Target: ${selectedSSID} (${targetBssid})`);
       appendLog(`Attack Type: ${attackType}`);
       appendLog(`Interface: ${interface}`);
+      if (customPin) appendLog(`Using custom PIN`);
       appendLog('');
       
       startBtn.disabled = true;
@@ -421,7 +458,8 @@
       const result = await apiRequest('/api/attack', 'POST', {
         type: attackType,
         interface: interface,
-        bssid: targetBssid
+        bssid: targetBssid,
+        pin: customPin || ''
       });
       
       appendLog('--- Output ---');
@@ -458,6 +496,7 @@
     // Initialize
     appendLog('OneShot-Extended WebUI loaded.');
     appendLog('Click "Start" to launch the server.');
+    appendLog('Then "Scan for Networks" to find targets.');
   </script>
 </body>
 </html>
