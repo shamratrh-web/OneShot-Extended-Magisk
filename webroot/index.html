@@ -167,7 +167,7 @@
   <div class="container">
     <div class="header">
       <h1>📡 OneShot-Extended</h1>
-      <p>WPS Penetration Testing Tool</p>
+      <p>Offline WPS Penetration Tool</p>
     </div>
     
     <div class="server-banner">
@@ -183,10 +183,10 @@
     </div>
     
     <div class="card">
-      <h2>📡 Available Networks (Click to Select)</h2>
+      <h2>📡 Available Networks (Tap to Select)</h2>
       <button class="btn btn-primary" id="scanBtn" disabled>🔍 Scan for Networks</button>
       <div id="networkList" class="network-list hidden"></div>
-      <div id="scanStatus" class="status info" style="margin-top: 10px;">Start server, then scan for available WPS networks</div>
+      <div id="scanStatus" class="status info" style="margin-top: 10px;">Start server, then scan for WPS networks</div>
     </div>
     
     <div class="card">
@@ -195,7 +195,7 @@
         <label for="attackType">Attack Type</label>
         <select id="attackType">
           <option value="pixie">Pixie Dust Attack (-K)</option>
-          <option value="bruteforce">Bruteforce PIN (auto-selects from CSV if available)</option>
+          <option value="bruteforce">Bruteforce PIN (auto from CSV)</option>
           <option value="pbc">Push Button Connect (PBC)</option>
         </select>
       </div>
@@ -215,8 +215,8 @@
         </div>
       </div>
       <div class="input-group">
-        <label for="customPin">Custom PIN (Optional - overrides CSV)</label>
-        <input type="text" id="customPin" placeholder="Leave empty for auto or random">
+        <label for="customPin">Custom PIN (Optional)</label>
+        <input type="text" id="customPin" placeholder="Leave empty for auto/random">
       </div>
       <button class="btn btn-primary" id="startBtn" disabled>🚀 Start Attack</button>
       <button class="btn btn-danger" id="stopBtn" disabled>⏹️ Stop Attack</button>
@@ -224,7 +224,7 @@
     
     <div class="card">
       <h2>📊 Status</h2>
-      <div id="statusOutput" class="status info">ℹ️ Start the server to begin</div>
+      <div id="statusOutput" class="status info">ℹ️ Start server to begin</div>
     </div>
     
     <div class="card">
@@ -421,7 +421,6 @@
       selectedSSIDEl.textContent = selectedSSID;
       selectedBSSIDEl.textContent = selectedBSSID;
       
-      // Check if PIN exists in CSV
       appendLog(`Selected: ${selectedSSID} (${selectedBSSID})`);
       updateStatus('Target selected - ready to attack', 'success');
     }
@@ -495,7 +494,7 @@
     
     // Initialize
     appendLog('OneShot-Extended WebUI loaded.');
-    appendLog('Click "Start" to launch the server.');
+    appendLog('Server auto-starts on boot. Click Start if stopped.');
     appendLog('Then "Scan for Networks" to find targets.');
   </script>
 </body>

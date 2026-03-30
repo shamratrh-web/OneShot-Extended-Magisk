@@ -1,6 +1,6 @@
 id=oneshot-extended
 name=OneShot-Extended WPS
-version=v1.0
-versionCode=1
+version=v11
+versionCode=11
 author=chickendrop89
-description=OneShot-Extended WPS penetration testing tool with KSU WebUI. Run 'ose' command or use WebUI in KernelSU manager.
+description=OneShot-Extended WPS tool with offline KSU WebUI. Auto-starts server. Tap WebUI button to control from KSU app - works without internet!
