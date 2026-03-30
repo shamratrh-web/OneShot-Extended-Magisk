@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OneShot-Extended WPS</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding: 20px;
+    }
+    
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    
+    .header h1 {
+      font-size: 24px;
+      color: #00d9ff;
+      margin-bottom: 5px;
+    }
+    
+    .header p {
+      color: #888;
+      font-size: 14px;
+    }
+    
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .card h2 {
+      font-size: 16px;
+      margin-bottom: 15px;
+      color: #00d9ff;
+    }
+    
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #00d9ff 0%, #0099cc 100%);
+      color: #000;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(0, 217, 255, 0.4);
+    }
+    
+    .btn-danger {
+      background: linear-gradient(135deg, #ff4757 0%, #cc0000 100%);
+      color: #fff;
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #2ed573 0%, #00a86b 100%);
+      color: #fff;
+    }
+    
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .status {
+      padding: 15px;
+      border-radius: 10px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    
+    .status.info {
+      background: rgba(0, 217, 255, 0.1);
+      border-left: 3px solid #00d9ff;
+    }
+    
+    .status.success {
+      background: rgba(46, 213, 115, 0.1);
+      border-left: 3px solid #2ed573;
+    }
+    
+    .status.error {
+      background: rgba(255, 71, 87, 0.1);
+      border-left: 3px solid #ff4757;
+    }
+    
+    .status.warning {
+      background: rgba(255, 193, 7, 0.1);
+      border-left: 3px solid #ffc107;
+    }
+    
+    .log-output {
+      background: #0a0a15;
+      border-radius: 10px;
+      padding: 15px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    
+    .input-group {
+      margin: 15px 0;
+    }
+    
+    .input-group label {
+      display: block;
+      margin-bottom: 8px;
+      color: #888;
+      font-size: 14px;
+    }
+    
+    .input-group input,
+    .input-group select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      font-size: 14px;
+    }
+    
+    .input-group input:focus,
+    .input-group select:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
+    
+    .spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 10px;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📡 OneShot-Extended</h1>
+      <p>WPS Penetration Testing Tool</p>
+    </div>
+    
+    <div class="card">
+      <h2>🎯 Attack Mode</h2>
+      <div class="input-group">
+        <label for="attackType">Select Attack Type</label>
+        <select id="attackType">
+          <option value="pixie">Pixie Dust Attack (-K)</option>
+          <option value="bruteforce">Bruteforce PIN</option>
+          <option value="pbc">Push Button Connect (PBC)</option>
+        </select>
+      </div>
+      
+      <div class="input-group">
+        <label for="interface">WiFi Interface</label>
+        <select id="interface">
+          <option value="wlan0">wlan0 (Default)</option>
+          <option value="wlan1">wlan1</option>
+        </select>
+      </div>
+      
+      <div class="input-group">
+        <label for="bssid">Target BSSID (Optional)</label>
+        <input type="text" id="bssid" placeholder="XX:XX:XX:XX:XX:XX">
+      </div>
+      
+      <button class="btn btn-primary" id="startBtn" onclick="startAttack()">
+        🚀 Start Attack
+      </button>
+      
+      <button class="btn btn-danger" id="stopBtn" onclick="stopAttack()" disabled>
+        ⏹️ Stop Attack
+      </button>
+    </div>
+    
+    <div class="card">
+      <h2>📊 Status</h2>
+      <div id="statusOutput" class="status info">
+        ℹ️ Ready to start. Select attack type and target.
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>📝 Live Output</h2>
+      <button class="btn btn-success" onclick="clearLog()" style="margin-bottom: 10px; padding: 10px;">
+        🗑️ Clear Log
+      </button>
+      <div id="logOutput" class="log-output">Waiting for output...</div>
+    </div>
+    
+    <div class="card">
+      <h2>⚙️ Quick Actions</h2>
+      <button class="btn btn-primary" onclick="scanNetworks()">
+        📡 Scan Networks
+      </button>
+      <button class="btn btn-primary" onclick="checkStatus()">
+        ℹ️ Check Module Status
+      </button>
+    </div>
+  </div>
+  
+  <script>
+    let attackProcess = null;
+    
+    // Import KernelSU exec function
+    const { exec } = kernelsu;
+    
+    function updateStatus(message, type = 'info') {
+      const statusEl = document.getElementById('statusOutput');
+      statusEl.textContent = message;
+      statusEl.className = `status ${type}`;
+    }
+    
+    function appendLog(text) {
+      const logEl = document.getElementById('logOutput');
+      logEl.textContent += text + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    
+    function clearLog() {
+      document.getElementById('logOutput').textContent = 'Log cleared.\n';
+    }
+    
+    async function checkStatus() {
+      updateStatus('Checking module status...', 'info');
+      try {
+        const result = exec('ls -la /data/adb/oneshot-extended/ 2>/dev/null || echo "Module not installed"');
+        appendLog('=== Module Status ===');
+        appendLog(result.stdout || 'No output');
+        if (result.errno !== 0) {
+          appendLog('Error: ' + result.stderr);
+          updateStatus('Module may not be installed properly', 'error');
+        } else {
+          updateStatus('Module is installed and accessible', 'success');
+        }
+      } catch (e) {
+        appendLog('Error: ' + e.message);
+        updateStatus('Error checking status', 'error');
+      }
+    }
+    
+    async function scanNetworks() {
+      updateStatus('Scanning for networks...', 'info');
+      appendLog('=== Network Scan ===');
+      
+      try {
+        const result = exec('timeout 30 wash -i wlan0 -s 2>/dev/null || echo "Scan failed or wash not available"');
+        appendLog(result.stdout || 'No networks found');
+        if (result.errno !== 0) {
+          appendLog('Note: Make sure WiFi interface is in monitor mode');
+        }
+        updateStatus('Scan complete', 'success');
+      } catch (e) {
+        appendLog('Error: ' + e.message);
+        updateStatus('Scan failed', 'error');
+      }
+    }
+    
+    async function startAttack() {
+      const attackType = document.getElementById('attackType').value;
+      const interface = document.getElementById('interface').value;
+      const bssid = document.getElementById('bssid').value;
+      
+      let command = `/data/adb/oneshot-extended/run-root.sh -i ${interface}`;
+      
+      if (attackType === 'pixie') {
+        command += ' -K';
+      } else if (attackType === 'bruteforce') {
+        command += ' --bruteforce';
+      } else if (attackType === 'pbc') {
+        command += ' --pbc';
+      }
+      
+      if (bssid) {
+        command += ` -b ${bssid}`;
+      }
+      
+      updateStatus('Starting attack...', 'info');
+      appendLog('=== Starting Attack ===');
+      appendLog(`Command: ${command}`);
+      appendLog('');
+      
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('stopBtn').disabled = false;
+      
+      try {
+        // Run the command (note: this is synchronous in KSU WebUI)
+        const result = exec(command);
+        appendLog(result.stdout || 'No output');
+        if (result.errno !== 0) {
+          appendLog('Error: ' + (result.stderr || 'Command failed'));
+          updateStatus('Attack failed', 'error');
+        } else {
+          updateStatus('Attack completed successfully!', 'success');
+        }
+      } catch (e) {
+        appendLog('Exception: ' + e.message);
+        updateStatus('Error running attack', 'error');
+      } finally {
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+      }
+    }
+    
+    async function stopAttack() {
+      try {
+        exec('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null; pkill -f "bully" 2>/dev/null');
+        appendLog('=== Attack Stopped ===');
+        updateStatus('Attack stopped by user', 'warning');
+      } catch (e) {
+        appendLog('Error stopping: ' + e.message);
+      }
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('stopBtn').disabled = true;
+    }
+    
+    // Initialize
+    appendLog('OneShot-Extended WebUI loaded.');
+    appendLog('Grant root permission in KernelSU manager if prompted.');
+    appendLog('');
+  </script>
+</body>
+</html>

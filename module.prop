@@ -1,0 +1,6 @@
+id=oneshot-extended
+name=OneShot-Extended WPS
+version=v1.0
+versionCode=1
+author=chickendrop89
+description=OneShot-Extended WPS penetration testing tool with KSU WebUI. Run 'ose' command or use WebUI in KernelSU manager.
