@@ -112,8 +112,8 @@
     </div>
     
     <div class="status-banner">
-      <h3 id="rootStatus">🔍 Initializing...</h3>
-      <p style="color: #888; font-size: 12px; margin-top: 5px;" id="platformText">Detecting platform...</p>
+      <h3 id="rootStatus">🔍 Checking platform...</h3>
+      <p style="color: #888; font-size: 12px; margin-top: 5px;" id="platformText">Detecting...</p>
     </div>
     
     <div class="card">
@@ -168,76 +168,68 @@
   </div>
   
   <script>
-    // Platform detection and exec function
+    // Platform detection - SYNCHRONOUS, no hanging awaits
     let execFunc = null;
-    let platform = 'unknown';
+    let platform = 'Unknown';
     
-    // Try WebUI X (wx:pty) first
-    try {
-      if (typeof global !== 'undefined' && global.require) {
+    // Detect WebUI X first (uses global.require)
+    if (typeof global !== 'undefined' && global.require) {
+      try {
         const pty = global.require('wx:pty');
-        if (pty) {
-          execFunc = async (cmd) => {
-            return new Promise((resolve, reject) => {
-              try {
-                const result = pty.exec(cmd);
-                resolve({
-                  errno: result.exitCode || 0,
-                  stdout: result.output || '',
-                  stderr: result.errorOutput || ''
-                });
-              } catch (e) {
-                reject(e);
-              }
-            });
+        if (pty && pty.exec) {
+          execFunc = function(cmd) {
+            try {
+              const result = pty.exec(cmd);
+              return {
+                errno: result.exitCode || 0,
+                stdout: result.output || '',
+                stderr: result.errorOutput || ''
+              };
+            } catch (e) {
+              return { errno: -1, stdout: '', stderr: e.toString() };
+            }
           };
           platform = 'WebUI X';
         }
-      }
-    } catch (e) {
-      console.log('WebUI X not available:', e);
-    }
-    
-    // Try KSU WebUI exec
-    if (!execFunc) {
-      try {
-        // Dynamic import for KSU
-        const ksuModule = await import('kernelsu');
-        if (ksuModule && ksuModule.exec) {
-          execFunc = async (cmd) => {
-            try {
-              const result = await ksuModule.exec(cmd);
-              return {
-                errno: result.errno || 0,
-                stdout: result.stdout || '',
-                stderr: result.stderr || ''
-              };
-            } catch (e) {
-              return { errno: -1, stdout: '', stderr: e.message };
-            }
-          };
-          platform = 'KSU WebUI';
-        }
       } catch (e) {
-        console.log('KSU exec not available:', e);
+        console.log('WebUI X wx:pty not available');
       }
     }
     
-    // Fallback: Try global.exec (some implementations)
-    if (!execFunc && typeof exec !== 'undefined') {
-      execFunc = async (cmd) => {
-        try {
-          const result = exec(cmd);
-          return {
-            errno: result.errno || 0,
-            stdout: result.stdout || '',
-            stderr: result.stderr || ''
-          };
-        } catch (e) {
-          return { errno: -1, stdout: '', stderr: e.message };
-        }
-      };
-      platform = 'Global exec';
+    // Detect KSU WebUI (uses kernelsu global or import)
+    if (!execFunc) {
+      // Try global exec first (some KSU versions provide this)
+      if (typeof window.exec === 'function') {
+        execFunc = function(cmd) {
+          try {
+            const result = window.exec(cmd);
+            return {
+              errno: result.errno || 0,
+              stdout: result.stdout || '',
+              stderr: result.stderr || ''
+            };
+          } catch (e) {
+            return { errno: -1, stdout: '', stderr: e.toString() };
+          }
+        };
+        platform = 'KSU (global.exec)';
+      }
+      // Try kernelsu module
+      else if (typeof kernelsu !== 'undefined' && kernelsu.exec) {
+        execFunc = function(cmd) {
+          try {
+            const result = kernelsu.exec(cmd);
+            return {
+              errno: result.errno || 0,
+              stdout: result.stdout || '',
+              stderr: result.stderr || ''
+            };
+          } catch (e) {
+            return { errno: -1, stdout: '', stderr: e.toString() };
+          }
+        };
+        platform = 'KSU WebUI';
+      }
     }
     
     let selectedBSSID = '';
@@ -270,41 +262,51 @@
       logOutput.textContent = 'Ready...\n';
     }
     
-    // Check root access on load
-    async function checkRoot() {
+    // Initialize - show platform status
+    function init() {
       platformText.textContent = `Platform: ${platform} ${execFunc ? '✅' : '❌'}`;
       
       if (!execFunc) {
-        rootStatus.textContent = '❌ No exec API available';
+        rootStatus.textContent = '❌ No exec API found';
         rootStatus.style.color = '#ff4757';
         appendLog('❌ Error: No shell execution API available');
-        appendLog('Make sure you are using KSU WebUI or WebUI X');
+        appendLog('');
+        appendLog('You need either:');
+        appendLog('1. KSU WebUI (KernelSU Manager app)');
+        appendLog('2. WebUI X (Magisk + WebUI X app)');
+        appendLog('');
+        appendLog('Current globals available:');
+        appendLog('- global: ' + (typeof global !== 'undefined'));
+        appendLog('- global.require: ' + (typeof global !== 'undefined' && typeof global.require !== 'undefined'));
+        appendLog('- window.exec: ' + (typeof window.exec !== 'undefined'));
+        appendLog('- kernelsu: ' + (typeof kernelsu !== 'undefined'));
         return;
       }
       
+      // Test root access
       try {
-        const result = await execFunc('whoami');
+        const result = execFunc('whoami');
         if (result.stdout.trim() === 'root') {
-          rootStatus.textContent = '✅ Root access confirmed - Ready!';
+          rootStatus.textContent = '✅ Root confirmed - Ready!';
           rootStatus.style.color = '#2ed573';
           appendLog('✓ Root access confirmed');
-          appendLog(`Running on ${platform}`);
+          appendLog(`Platform: ${platform}`);
         } else {
-          rootStatus.textContent = '⚠️ Not running as root: ' + result.stdout.trim();
+          rootStatus.textContent = '⚠️ Not root: ' + result.stdout.trim();
           rootStatus.style.color = '#ffc107';
           appendLog('⚠️ Warning: Not running as root');
         }
       } catch (e) {
-        rootStatus.textContent = '❌ Root check failed: ' + e.message;
+        rootStatus.textContent = '❌ Error: ' + e.message;
         rootStatus.style.color = '#ff4757';
-        appendLog('❌ Error: ' + e.message);
+        appendLog('❌ Root check failed: ' + e.message);
       }
     }
     
     // Scan for networks
-    async function scanNetworks() {
+    function scanNetworks() {
       if (!execFunc) {
-        appendLog('❌ No exec function available');
+        appendLog('❌ No exec function - check platform status above');
         return;
       }
       
@@ -314,85 +316,96 @@
       networkList.classList.add('hidden');
       networkList.innerHTML = '<div style="text-align:center;padding:20px;"><div class="spinner"></div><p style="margin-top:10px;">Scanning...</p></div>';
       
-      try {
-        // Trigger scan
-        await execFunc('cmd wifi start-scan');
-        appendLog('Scan triggered, waiting for results...');
-        
-        // Wait for scan results
-        await new Promise(resolve => setTimeout(resolve, 5000));
-        
-        // Get scan results
-        const result = await execFunc('cmd wifi list-scan-results');
-        const lines = result.stdout.trim().split('\n');
-        
-        const networks = [];
-        const seenBssids = new Set();
-        
-        // Parse results (skip header)
-        for (let i = 1; i < lines.length; i++) {
-          const line = lines[i].trim();
-          if (!line) continue;
+      // Use synchronous execution with setTimeout for UI updates
+      setTimeout(function() {
+        try {
+          // Trigger scan
+          execFunc('cmd wifi start-scan');
+          appendLog('Scan triggered, waiting 5 seconds...');
           
-          const parts = line.split(/\s+/);
-          if (parts.length < 6) continue;
-          
-          const bssid = parts[0].toUpperCase();
-          const freq = parts[1];
-          const rssi = parts[2];
-          const age = parseFloat(parts[3]) || 999;
-          
-          // Skip old networks
-          if (age > 10) continue;
-          
-          // Find SSID and flags
-          let ssid = 'Hidden';
-          let flags = '';
-          for (let j = 4; j < parts.length; j++) {
-            if (parts[j].startsWith('[')) {
-              flags = parts.slice(j).join(' ');
-              break;
-            } else {
-              ssid = ssid === 'Hidden' ? parts[j] : ssid + ' ' + parts[j];
+          // Wait for scan results
+          setTimeout(function() {
+            try {
+              // Get scan results
+              const result = execFunc('cmd wifi list-scan-results');
+              const lines = result.stdout.trim().split('\n');
+              
+              const networks = [];
+              const seenBssids = new Set();
+              
+              // Parse results (skip header)
+              for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                
+                const parts = line.split(/\s+/);
+                if (parts.length < 6) continue;
+                
+                const bssid = parts[0].toUpperCase();
+                const freq = parts[1];
+                const rssi = parts[2];
+                const age = parseFloat(parts[3]) || 999;
+                
+                // Skip old networks
+                if (age > 10) continue;
+                
+                // Find SSID and flags
+                let ssid = 'Hidden';
+                let flags = '';
+                for (let j = 4; j < parts.length; j++) {
+                  if (parts[j].startsWith('[')) {
+                    flags = parts.slice(j).join(' ');
+                    break;
+                  } else {
+                    ssid = ssid === 'Hidden' ? parts[j] : ssid + ' ' + parts[j];
+                  }
+                }
+                
+                // Only WPS networks
+                if (!flags.includes('WPS')) continue;
+                if (seenBssids.has(bssid) || bssid === '00:00:00:00:00:00') continue;
+                
+                seenBssids.add(bssid);
+                
+                // Convert frequency to channel
+                let channel = '?';
+                const f = parseInt(freq);
+                if (f >= 2412 && f <= 2484) channel = String((f - 2412) / 5 + 1);
+                else if (f >= 5000 && f <= 5900) channel = String((f - 5000) / 5);
+                
+                networks.push({
+                  bssid: bssid,
+                  essid: ssid || 'Hidden',
+                  channel: channel,
+                  rssi: rssi,
+                  wps_locked: flags.includes('WPS') ? 'Yes' : 'No'
+                });
+              }
+              
+              // Sort by signal strength
+              networks.sort((a, b) => parseInt(b.rssi) - parseInt(a.rssi));
+              
+              displayNetworks(networks.slice(0, 30));
+              scanStatus.textContent = `Found ${networks.length} WPS networks`;
+              scanStatus.className = 'status success';
+              appendLog(`Found ${networks.length} networks`);
+              
+            } catch (e) {
+              scanStatus.textContent = 'Scan failed: ' + e.message;
+              scanStatus.className = 'status error';
+              appendLog('❌ Scan error: ' + e.message);
             }
-          }
+            
+            scanBtn.disabled = false;
+          }, 5000);
           
-          // Only WPS networks
-          if (!flags.includes('WPS')) continue;
-          if (seenBssids.has(bssid) || bssid === '00:00:00:00:00:00') continue;
-          
-          seenBssids.add(bssid);
-          
-          // Convert frequency to channel
-          let channel = '?';
-          const f = parseInt(freq);
-          if (f >= 2412 && f <= 2484) channel = String((f - 2412) / 5 + 1);
-          else if (f >= 5000 && f <= 5900) channel = String((f - 5000) / 5);
-          
-          networks.push({
-            bssid,
-            essid: ssid || 'Hidden',
-            channel,
-            rssi,
-            wps_locked: flags.includes('WPS') ? 'Yes' : 'No'
-          });
+        } catch (e) {
+          scanStatus.textContent = 'Scan failed: ' + e.message;
+          scanStatus.className = 'status error';
+          appendLog('❌ Scan error: ' + e.message);
+          scanBtn.disabled = false;
         }
-        
-        // Sort by signal strength
-        networks.sort((a, b) => parseInt(b.rssi) - parseInt(a.rssi));
-        
-        displayNetworks(networks.slice(0, 30));
-        scanStatus.textContent = `Found ${networks.length} WPS networks`;
-        scanStatus.className = 'status success';
-        appendLog(`Found ${networks.length} networks`);
-        
-      } catch (e) {
-        scanStatus.textContent = 'Scan failed: ' + e.message;
-        scanStatus.className = 'status error';
-        appendLog('❌ Scan error: ' + e.message);
-      }
-      
-      scanBtn.disabled = false;
+      }, 100);
     }
     
     function displayNetworks(networks) {
@@ -448,12 +461,12 @@
     }
     
     // Get PIN from CSV
-    async function getPinFromCsv(bssid) {
+    function getPinFromCsv(bssid) {
       if (!execFunc) return null;
       
       try {
         const bssidClean = bssid.toLowerCase().replace(/:/g, '').replace(/-/g, '');
-        const result = await execFunc('cat /data/adb/oneshot-extended/pins.csv');
+        const result = execFunc('cat /data/adb/oneshot-extended/pins.csv');
         const lines = result.stdout.split('\n');
         
         for (const line of lines) {
@@ -473,7 +486,7 @@
       return null;
     }
     
-    async function startAttack() {
+    function startAttack() {
       if (!execFunc) {
         appendLog('❌ No exec function available');
         return;
@@ -502,7 +515,7 @@
         cmd += ' --bruteforce';
         // Auto-select PIN from CSV
         if (!customPin) {
-          const csvPin = await getPinFromCsv(selectedBSSID);
+          const csvPin = getPinFromCsv(selectedBSSID);
           if (csvPin) {
             cmd += ` -p ${csvPin}`;
             appendLog(`Auto-selected PIN from CSV: ${csvPin}`);
@@ -521,35 +534,37 @@
       stopBtn.disabled = false;
       attackRunning = true;
       
-      try {
-        const result = await execFunc(cmd);
-        appendLog('--- Output ---');
-        appendLog(result.stdout || 'No output');
-        if (result.stderr) {
-          appendLog('--- Errors ---');
-          appendLog(result.stderr);
+      setTimeout(function() {
+        try {
+          const result = execFunc(cmd);
+          appendLog('--- Output ---');
+          appendLog(result.stdout || 'No output');
+          if (result.stderr) {
+            appendLog('--- Errors ---');
+            appendLog(result.stderr);
+          }
+          
+          if (result.errno === 0) {
+            updateStatus('Attack completed!', 'success');
+          } else {
+            updateStatus(`Attack failed (errno: ${result.errno})`, 'error');
+          }
+        } catch (e) {
+          appendLog('Exception: ' + e.message);
+          updateStatus('Error: ' + e.message, 'error');
         }
         
-        if (result.errno === 0) {
-          updateStatus('Attack completed!', 'success');
-        } else {
-          updateStatus(`Attack failed (errno: ${result.errno})`, 'error');
-        }
-      } catch (e) {
-        appendLog('Exception: ' + e.message);
-        updateStatus('Error: ' + e.message, 'error');
-      }
-      
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
-      attackRunning = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        attackRunning = false;
+      }, 100);
     }
     
-    async function stopAttack() {
+    function stopAttack() {
       if (!execFunc) return;
       
       try {
-        await execFunc('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null');
+        execFunc('pkill -f "ose.py" 2>/dev/null; pkill -f "reaver" 2>/dev/null');
         appendLog('=== Attack Stopped ===');
         updateStatus('Attack stopped', 'warning');
       } catch (e) {
@@ -566,14 +581,14 @@
     window.stopAttack = stopAttack;
     window.clearLog = clearLog;
     
-    // Initialize
-    checkRoot();
+    // Initialize on load
+    init();
     appendLog('OneShot-Extended WebUI loaded.');
-    appendLog(`Platform: ${platform}`);
+    appendLog(`Platform detected: ${platform}`);
     if (execFunc) {
       appendLog('✓ Exec API available - ready to use');
     } else {
-      appendLog('❌ No exec API - install KSU WebUI or WebUI X');
+      appendLog('❌ No exec API detected');
     }
   </script>
 </body>
