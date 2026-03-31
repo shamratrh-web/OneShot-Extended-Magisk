@@ -1,202 +1,502 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OneShot-Extended</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:sans-serif;background:#1a1a2e;color:#fff;padding:20px}
-.btn{padding:15px;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;margin:10px 0;width:100%}
-.btn-scan{background:#00d9ff;color:#000}
-.btn-atk{background:#2ed573;color:#fff}
-.btn-stop{background:#ff4757;color:#fff}
-.card{background:rgba(255,255,255,0.05);border-radius:15px;padding:20px;margin:15px 0}
-h2{color:#00d9ff;margin-bottom:15px}
-.net{padding:12px;background:rgba(255,255,255,0.08);margin:5px 0;border-radius:8px;cursor:pointer}
-.net.sel{background:rgba(0,217,255,0.3);border:1px solid #00d9ff}
-.log{background:#0a0a15;padding:15px;border-radius:10px;font-family:monospace;font-size:12px;max-height:200px;overflow-y:auto}
-.hidden{display:none}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OneShot-Extended WPS</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 100%);
+            color: #00ff41;
+            font-family: 'Cascadia Code', 'Source Code Pro', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 700px; margin: 0 auto; }
+        h1 { color: #00d9ff; margin-bottom: 10px; font-size: 24px; }
+        .subtitle { color: #888; font-size: 14px; margin-bottom: 20px; }
+        
+        .btn {
+            border: 1px solid #00d9ff;
+            padding: 12px 20px;
+            cursor: pointer;
+            background: rgba(0,217,255,0.1);
+            color: #00d9ff;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 8px;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+        .btn:hover { background: rgba(0,217,255,0.2); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-scan { border-color: #00d9ff; color: #00d9ff; }
+        .btn-attack { border-color: #2ed573; color: #2ed573; background: rgba(46,213,115,0.1); }
+        .btn-stop { border-color: #ff4757; color: #ff4757; background: rgba(255,71,87,0.1); }
+        
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        th, td { padding: 12px; border-bottom: 1px solid #333; text-align: left; }
+        th { color: #888; font-size: 12px; text-transform: uppercase; }
+        tr:hover { background: rgba(0,217,255,0.1); cursor: pointer; }
+        tr.selected { background: rgba(46,213,115,0.2); border-left: 3px solid #2ed573; }
+        
+        #terminal-container {
+            background: #0c0c0c;
+            border: 1px solid #333;
+            border-radius: 8px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #terminal-header {
+            background: #252525;
+            padding: 8px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #888;
+        }
+        #terminal-output {
+            height: 300px;
+            overflow-y: auto;
+            padding: 15px;
+            margin: 0;
+            color: #00ff41;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        #terminal-output::-webkit-scrollbar { width: 8px; }
+        #terminal-output::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        
+        .status-box {
+            background: rgba(0,217,255,0.1);
+            border-left: 3px solid #00d9ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .status-box h3 { color: #00d9ff; font-size: 14px; margin-bottom: 10px; }
+        .status-box p { color: #888; font-size: 13px; }
+        
+        .hidden { display: none; }
+        .input-group { margin: 15px 0; }
+        .input-group label { display: block; color: #888; margin-bottom: 8px; font-size: 14px; }
+        .input-group select, .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            font-size: 14px;
+        }
+    </style>
 </head>
 <body>
-<h1>📡 OneShot-Extended</h1>
-<p style="color:#888">WPS Tool - WebUI X</p>
+    <div class="container">
+        <h1>📡 OneShot-Extended</h1>
+        <p class="subtitle">WPS Pixie-Dust Attack Tool - Magisk WebUI</p>
+        
+        <div class="status-box">
+            <h3 id="statusTitle">🔍 Checking root access...</h3>
+            <p id="statusText">Initializing...</p>
+        </div>
+        
+        <div>
+            <button class="btn btn-scan" onclick="scanNetworks()" id="scanBtn">🔍 SCAN FOR NETWORKS</button>
+            <button class="btn btn-stop" onclick="stopWifi()" id="wifiBtn">📶 Disable WiFi</button>
+        </div>
+        
+        <div id="networkSection" class="hidden">
+            <h2 style="color:#00d9ff;font-size:16px;margin:15px 0 10px;">📡 Available Networks (Click to Select)</h2>
+            <table id="network-table">
+                <thead>
+                    <tr>
+                        <th>ESSID (Name)</th>
+                        <th>BSSID (MAC)</th>
+                        <th>CH</th>
+                        <th>SIGNAL</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        
+        <div id="attackSection" class="hidden">
+            <div class="status-box" style="border-left-color:#2ed573;background:rgba(46,213,115,0.1);">
+                <h3 style="color:#2ed573;">🎯 Selected Target</h3>
+                <p id="targetInfo">None</p>
+            </div>
+            
+            <div class="input-group">
+                <label>Attack Type</label>
+                <select id="attackType">
+                    <option value="pixie">Pixie Dust (-K)</option>
+                    <option value="bruteforce">Bruteforce PIN</option>
+                    <option value="pbc">Push Button (PBC)</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label>WiFi Interface</label>
+                <select id="interface">
+                    <option value="wlan0">wlan0 (Default)</option>
+                    <option value="wlan1">wlan1</option>
+                    <option value="p2p0">p2p0</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label>Custom PIN (Optional - for bruteforce)</label>
+                <input type="text" id="customPin" placeholder="Leave empty for auto from CSV">
+            </div>
+            
+            <button class="btn btn-attack" onclick="launchAttack()" id="attackBtn">🚀 LAUNCH ATTACK</button>
+            <button class="btn btn-stop" onclick="stopAttack()" id="stopBtn" disabled>⏹️ STOP</button>
+        </div>
+        
+        <div id="terminal-container">
+            <div id="terminal-header">
+                <span>oneshot@android:~# <span id="term-status">ready</span></span>
+                <button onclick="clearTerminal()" style="background:none;border:none;color:#888;cursor:pointer;">Clear</button>
+            </div>
+            <pre id="terminal-output">Ready...</pre>
+        </div>
+    </div>
 
-<div class="card">
-<h2 id="status">🔍 Loading...</h2>
-</div>
-
-<div class="card">
-<h2>📡 Networks</h2>
-<button class="btn btn-scan" onclick="scan()">🔍 Scan</button>
-<div id="nets"></div>
-</div>
-
-<div class="card">
-<h2>🎯 Attack</h2>
-<div style="margin:10px 0">
-<div style="color:#00d9ff;font-weight:bold" id="selSSID">No target</div>
-<div style="color:#888;font-size:12px;font-family:monospace" id="selBSSID"></div>
-</div>
-<select id="type" style="width:100%;padding:12px;margin:10px 0;background:rgba(255,255,255,0.05);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:8px">
-<option value="pixie">Pixie Dust</option>
-<option value="bruteforce">Bruteforce</option>
-<option value="pbc">PBC</option>
-</select>
-<button class="btn btn-atk" onclick="atk()" disabled id="atkBtn">🚀 Attack</button>
-<button class="btn btn-stop" onclick="stop()" disabled id="stopBtn">⏹️ Stop</button>
-</div>
-
-<div class="card">
-<h2>📝 Log</h2>
-<div class="log" id="log">Ready...</div>
-</div>
-
-<script>
-let bssid='',ssid='';
-let pty=null;
-
-// Load wx:pty for WebUI X
-try {
-  if (typeof global !== 'undefined' && global.require) {
-    pty = global.require('wx:pty');
-  }
-} catch(e) { console.log('wx:pty not available:', e); }
-
-function log(t) { document.getElementById('log').textContent += t+'\n'; document.getElementById('log').scrollTop = document.getElementById('log').scrollHeight; }
-
-function exec(cmd) {
-  return new Promise((resolve, reject) => {
-    if (pty && pty.exec) {
-      try {
-        const r = pty.exec(cmd);
-        resolve({stdout: r.output || '', stderr: r.errorOutput || '', errno: r.exitCode || 0});
-      } catch(e) { reject(e); }
-    } else if (typeof exec !== 'undefined') {
-      try {
-        const r = exec(cmd);
-        resolve({stdout: r.stdout || '', stderr: r.stderr || '', errno: r.errno || 0});
-      } catch(e) { reject(e); }
-    } else {
-      reject(new Error('No exec API'));
-    }
-  });
-}
-
-async function init() {
-  const st = document.getElementById('status');
-  if (!pty) {
-    st.textContent = '❌ wx:pty not available';
-    st.style.color = '#ff4757';
-    log('❌ WebUI X wx:pty not available');
-    log('Make sure you are using WebUI X app');
-    return;
-  }
-  try {
-    const r = await exec('whoami');
-    if (r.stdout.trim() === 'root') {
-      st.textContent = '✅ Root ready!';
-      st.style.color = '#2ed573';
-      log('✅ Root confirmed');
-    } else {
-      st.textContent = '⚠️ Not root: '+r.stdout.trim();
-      st.style.color = '#ffc107';
-    }
-  } catch(e) {
-    st.textContent = '❌ '+e.message;
-    st.style.color = '#ff4757';
-    log('❌ '+e.message);
-  }
-}
-
-async function scan() {
-  log('=== Scan ===');
-  document.getElementById('nets').innerHTML = '<div style="padding:20px;text-align:center">Scanning...</div>';
-  try {
-    await exec('cmd wifi start-scan');
-    await new Promise(r => setTimeout(r, 5000));
-    const r = await exec('cmd wifi list-scan-results');
-    const lines = r.stdout.split('\n').slice(1);
-    const nets = [];
-    const seen = new Set();
-    for (const ln of lines) {
-      const p = ln.trim().split(/\s+/);
-      if (p.length < 6) continue;
-      const b = p[0].toUpperCase();
-      if (seen.has(b) || b === '00:00:00:00:00:00') continue;
-      const fl = p.slice(4).find(x => x.startsWith('[')) || '';
-      if (!fl.includes('WPS')) continue;
-      const ss = p.slice(4).filter(x => !x.startsWith('[')).join(' ') || 'Hidden';
-      seen.add(b);
-      nets.push({bssid:b, essid:ss, rssi:p[2]});
-    }
-    nets.sort((a,b) => parseInt(b.rssi) - parseInt(a.rssi));
-    showNets(nets);
-    log('Found '+nets.length+' networks');
-  } catch(e) {
-    document.getElementById('nets').innerHTML = '<div style="padding:20px;color:#ff4757">Scan failed: '+e.message+'</div>';
-    log('❌ '+e.message);
-  }
-}
-
-function showNets(nets) {
-  const d = document.getElementById('nets');
-  d.innerHTML = '';
-  if (!nets.length) { d.innerHTML = '<div style="padding:20px;text-align:center;color:#888">No WPS networks</div>'; return; }
-  nets.forEach(n => {
-    const el = document.createElement('div');
-    el.className = 'net';
-    el.innerHTML = '<div style="font-weight:bold;color:#00d9ff">'+esc(n.essid)+'</div><div style="font-size:12px;color:#888;font-family:monospace">'+n.bssid+'</div><div style="font-size:12px;color:#2ed573">'+n.rssi+' dBm</div>';
-    el.onclick = () => sel(n, el);
-    d.appendChild(el);
-  });
-}
-
-function sel(n, el) {
-  document.querySelectorAll('.net').forEach(e => e.classList.remove('sel'));
-  el.classList.add('sel');
-  bssid = n.bssid; ssid = n.essid;
-  document.getElementById('selSSID').textContent = ssid;
-  document.getElementById('selBSSID').textContent = bssid;
-  document.getElementById('atkBtn').disabled = false;
-  log('Selected: '+ssid+' ('+bssid+')');
-}
-
-function esc(t) { const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
-
-async function atk() {
-  if (!bssid) { log('❌ Select target first'); return; }
-  const type = document.getElementById('type').value;
-  let cmd = '/data/adb/oneshot-extended/run-root.sh -i wlan0 -b '+bssid;
-  if (type === 'pixie') cmd += ' -K';
-  else if (type === 'bruteforce') cmd += ' --bruteforce';
-  else if (type === 'pbc') cmd += ' --pbc';
-  log('=== Attack ===');
-  log('Cmd: '+cmd);
-  document.getElementById('atkBtn').disabled = true;
-  document.getElementById('stopBtn').disabled = false;
-  try {
-    const r = await exec(cmd);
-    log('--- Output ---');
-    log(r.stdout || 'No output');
-    if (r.stderr) log('Errors: '+r.stderr);
-  } catch(e) { log('❌ '+e.message); }
-  document.getElementById('atkBtn').disabled = false;
-  document.getElementById('stopBtn').disabled = true;
-}
-
-function stop() {
-  exec('pkill -f ose.py');
-  log('=== Stopped ===');
-  document.getElementById('atkBtn').disabled = false;
-  document.getElementById('stopBtn').disabled = true;
-}
-
-window.scan=scan; window.atk=atk; window.stop=stop;
-init();
-log('OneShot-Extended loaded');
-log('Platform: WebUI X');
-</script>
+    <script type="module">
+        // Import KSU exec - works with KernelSU, KSU WebUI Standalone
+        let execFunc = null;
+        let spawnFunc = null;
+        
+        // Try to import from kernelsu
+        try {
+            const ksu = await import('kernelsu');
+            execFunc = ksu.exec;
+            spawnFunc = ksu.spawn;
+            log('[✓] KSU exec API loaded');
+        } catch (e) {
+            log('[✗] KSU import failed: ' + e.message);
+            // Fallback to global exec if available
+            if (typeof exec !== 'undefined') {
+                execFunc = exec;
+                log('[✓] Global exec available');
+            }
+        }
+        
+        let selectedBSSID = '';
+        let selectedChannel = '';
+        let selectedESSID = '';
+        let attackRunning = false;
+        
+        const PYTHON = '/data/data/com.termux/files/usr/bin/python3';
+        const SCRIPT = '/data/data/com.termux/files/home/OneShot-Extended/ose.py';
+        
+        function log(text) {
+            const el = document.getElementById('terminal-output');
+            el.textContent += text + '\n';
+            el.scrollTop = el.scrollHeight;
+        }
+        
+        function clearTerminal() {
+            document.getElementById('terminal-output').textContent = '';
+        }
+        
+        function stripAnsi(text) {
+            return text.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
+        }
+        
+        async function execCmd(cmd) {
+            if (!execFunc) throw new Error('No exec API available');
+            try {
+                const result = await execFunc(cmd);
+                return {
+                    stdout: result.stdout || '',
+                    stderr: result.stderr || '',
+                    errno: result.errno || 0
+                };
+            } catch (e) {
+                return { stdout: '', stderr: e.message, errno: -1 };
+            }
+        }
+        
+        // Check root on load
+        async function checkRoot() {
+            const statusTitle = document.getElementById('statusTitle');
+            const statusText = document.getElementById('statusText');
+            
+            if (!execFunc) {
+                statusTitle.textContent = '❌ No exec API';
+                statusText.textContent = 'Install KSU WebUI or use KernelSU';
+                log('❌ No exec API available');
+                return;
+            }
+            
+            try {
+                const r = await execCmd('whoami');
+                if (r.stdout.trim() === 'root') {
+                    statusTitle.textContent = '✅ Root Confirmed';
+                    statusText.textContent = 'Ready to scan and attack';
+                    log('✅ Root access confirmed');
+                    log('✅ Python: ' + PYTHON);
+                    log('✅ Script: ' + SCRIPT);
+                } else {
+                    statusTitle.textContent = '⚠️ Not Root';
+                    statusText.textContent = 'Got: ' + r.stdout.trim();
+                    log('⚠️ Not running as root: ' + r.stdout.trim());
+                }
+            } catch (e) {
+                statusTitle.textContent = '❌ Error';
+                statusText.textContent = e.message;
+                log('❌ Root check failed: ' + e.message);
+            }
+        }
+        
+        // Disable/enable WiFi
+        async function stopWifi() {
+            const btn = document.getElementById('wifiBtn');
+            log('=== WiFi Control ===');
+            try {
+                await execCmd('svc wifi disable');
+                log('✓ WiFi disabled (prevents conflicts)');
+                btn.textContent = '📶 Enable WiFi';
+                btn.onclick = async () => {
+                    await execCmd('svc wifi enable');
+                    log('✓ WiFi enabled');
+                    btn.textContent = '📶 Disable WiFi';
+                    btn.onclick = stopWifi;
+                };
+            } catch (e) {
+                log('✗ Failed: ' + e.message);
+            }
+        }
+        
+        // Scan for networks
+        async function scanNetworks() {
+            if (!execFunc) { log('❌ No exec API'); return; }
+            
+            const btn = document.getElementById('scanBtn');
+            btn.disabled = true;
+            log('=== Scanning for WPS Networks ===');
+            log('This may take 10-15 seconds...');
+            
+            try {
+                // Trigger scan
+                await execCmd('cmd wifi start-scan');
+                log('Scan triggered, waiting for results...');
+                
+                // Wait for results
+                await new Promise(r => setTimeout(r, 8000));
+                
+                // Get results
+                const r = await execCmd('cmd wifi list-scan-results');
+                const lines = r.stdout.split('\n').slice(1); // Skip header
+                
+                const nets = [];
+                const seen = new Set();
+                
+                for (const ln of lines) {
+                    const p = ln.trim().split(/\s+/);
+                    if (p.length < 6) continue;
+                    
+                    const bssid = p[0].toUpperCase();
+                    if (seen.has(bssid) || bssid === '00:00:00:00:00:00') continue;
+                    
+                    // Check age (column 4)
+                    const age = parseFloat(p[3]) || 999;
+                    if (age > 15) continue; // Skip old entries
+                    
+                    // Find SSID and flags
+                    let ssid = 'Hidden';
+                    let flags = '';
+                    for (let i = 4; i < p.length; i++) {
+                        if (p[i].startsWith('[')) {
+                            flags = p.slice(i).join(' ');
+                            break;
+                        } else {
+                            ssid = p[i];
+                        }
+                    }
+                    
+                    // Only WPS networks
+                    if (!flags.includes('WPS')) continue;
+                    
+                    const freq = parseInt(p[1]);
+                    let ch = '?';
+                    if (freq >= 2412 && freq <= 2484) ch = String((freq - 2412) / 5 + 1);
+                    else if (freq >= 5000 && freq <= 5900) ch = String((freq - 5000) / 5);
+                    
+                    seen.add(bssid);
+                    nets.push({
+                        bssid,
+                        essid: ssid || 'Hidden',
+                        channel: ch,
+                        rssi: p[2],
+                        flags
+                    });
+                }
+                
+                // Sort by signal
+                nets.sort((a, b) => parseInt(b.rssi) - parseInt(a.rssi));
+                
+                showNetworks(nets);
+                log(`✓ Found ${nets.length} WPS networks`);
+                
+            } catch (e) {
+                log('❌ Scan failed: ' + e.message);
+            }
+            
+            btn.disabled = false;
+        }
+        
+        function showNetworks(nets) {
+            const tbody = document.querySelector('#network-table tbody');
+            tbody.innerHTML = '';
+            
+            if (!nets.length) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#888;">No WPS networks found</td></tr>';
+                document.getElementById('networkSection').classList.remove('hidden');
+                return;
+            }
+            
+            nets.forEach(n => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="color:#00d9ff;font-weight:bold;">${escapeHtml(n.essid)}</td>
+                    <td style="font-family:monospace;color:#888;">${n.bssid}</td>
+                    <td>${n.channel}</td>
+                    <td style="color:#2ed573;">${n.rssi} dBm</td>
+                `;
+                tr.onclick = () => selectTarget(n, tr);
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('networkSection').classList.remove('hidden');
+        }
+        
+        function selectTarget(n, el) {
+            document.querySelectorAll('tr').forEach(r => r.classList.remove('selected'));
+            el.classList.add('selected');
+            
+            selectedBSSID = n.bssid;
+            selectedChannel = n.channel;
+            selectedESSID = n.essid;
+            
+            document.getElementById('targetInfo').textContent = `${selectedESSID} (${selectedBSSID}) - Channel ${selectedChannel}`;
+            document.getElementById('attackSection').classList.remove('hidden');
+            
+            log(`✓ Selected: ${selectedESSID} (${selectedBSSID})`);
+            log(`  Channel: ${selectedChannel}`);
+        }
+        
+        function escapeHtml(t) {
+            const d = document.createElement('div');
+            d.textContent = t;
+            return d.innerHTML;
+        }
+        
+        // Launch attack
+        async function launchAttack() {
+            if (!selectedBSSID) { log('❌ Select a target first'); return; }
+            if (!execFunc) { log('❌ No exec API'); return; }
+            
+            const type = document.getElementById('attackType').value;
+            const iface = document.getElementById('interface').value;
+            const pin = document.getElementById('customPin').value;
+            
+            document.getElementById('attackBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('term-status').textContent = 'attacking...';
+            
+            attackRunning = true;
+            
+            // Build command
+            let cmd = `${PYTHON} ${SCRIPT} -i ${iface} -b ${selectedBSSID}`;
+            
+            if (type === 'pixie') cmd += ' -K';
+            else if (type === 'bruteforce') {
+                cmd += ' --bruteforce';
+                if (pin) cmd += ` -p ${pin}`;
+            }
+            else if (type === 'pbc') cmd += ' --pbc';
+            
+            cmd += ' --iface-down';
+            
+            log('');
+            log('=== LAUNCHING ATTACK ===');
+            log(`Target: ${selectedESSID} (${selectedBSSID})`);
+            log(`Type: ${type}`);
+            log(`Interface: ${iface}`);
+            log(`Command: ${cmd}`);
+            log('');
+            
+            try {
+                // Use spawn if available for real-time output
+                if (spawnFunc) {
+                    const child = spawnFunc(cmd);
+                    child.onStdout = (data) => {
+                        log(stripAnsi(data));
+                    };
+                    child.onStderr = (data) => {
+                        log('[ERR] ' + stripAnsi(data));
+                    };
+                    child.onExit = (code) => {
+                        log(`\n[Process finished with code ${code}]`);
+                        attackRunning = false;
+                        document.getElementById('attackBtn').disabled = false;
+                        document.getElementById('stopBtn').disabled = true;
+                        document.getElementById('term-status').textContent = 'done';
+                    };
+                } else {
+                    // Fallback to exec
+                    const r = await execCmd(cmd);
+                    log(stripAnsi(r.stdout));
+                    if (r.stderr) log('[ERR] ' + stripAnsi(r.stderr));
+                    log(`\n[Process finished with code ${r.errno}]`);
+                    attackRunning = false;
+                    document.getElementById('attackBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                    document.getElementById('term-status').textContent = 'done';
+                }
+            } catch (e) {
+                log('❌ Attack failed: ' + e.message);
+                attackRunning = false;
+                document.getElementById('attackBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+        
+        // Stop attack
+        async function stopAttack() {
+            log('=== STOPPING ATTACK ===');
+            try {
+                await execCmd('pkill -f ose.py');
+                await execCmd('pkill -f reaver');
+                await execCmd('pkill -f bully');
+                log('✓ Attack processes killed');
+            } catch (e) {
+                log('✗ Failed: ' + e.message);
+            }
+            attackRunning = false;
+            document.getElementById('attackBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('term-status').textContent = 'stopped';
+        }
+        
+        // Make functions global for onclick
+        window.scanNetworks = scanNetworks;
+        window.launchAttack = launchAttack;
+        window.stopAttack = stopAttack;
+        window.stopWifi = stopWifi;
+        window.clearTerminal = clearTerminal;
+        
+        // Initialize
+        checkRoot();
+        log('OneShot-Extended WebUI loaded');
+        log('Platform: ' + (execFunc ? 'KSU WebUI' : 'Unknown'));
+    </script>
 </body>
 </html>
